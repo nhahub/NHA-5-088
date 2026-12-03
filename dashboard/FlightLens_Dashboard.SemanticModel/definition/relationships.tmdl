@@ -1,0 +1,9 @@
+relationship d81b52e6-3356-413a-ab59-884cef546f04
+	fromColumn: Flights.origin_code
+	toColumn: Airports.airport_code
+
+relationship abf7c7c0-8715-4991-a787-6a8d18ad2f7d
+	joinOnDateBehavior: datePartOnly
+	fromColumn: Flights.full_date
+	toColumn: LocalDateTable_68057064-704b-411c-90be-751a34c3fc4e.Date
+

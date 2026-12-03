@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "FlightLens_Dashboard"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "055bc7d0-1519-4e45-97e3-ee3ac1f54898"
+  }
+}

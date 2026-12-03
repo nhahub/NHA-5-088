@@ -1,0 +1,238 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "health_10",
+  "position": {
+    "x": 1080,
+    "y": 240,
+    "z": 11000,
+    "height": 825,
+    "width": 820,
+    "tabOrder": 11000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DataHealth"
+                    }
+                  },
+                  "Property": "load_month"
+                }
+              },
+              "queryRef": "DataHealth.load_month",
+              "nativeQueryRef": "load_month",
+              "displayName": "Month"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DataHealth"
+                    }
+                  },
+                  "Property": "check_name"
+                }
+              },
+              "queryRef": "DataHealth.check_name",
+              "nativeQueryRef": "check_name",
+              "displayName": "Check"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DataHealth"
+                    }
+                  },
+                  "Property": "check_value"
+                }
+              },
+              "queryRef": "DataHealth.check_value",
+              "nativeQueryRef": "check_value",
+              "displayName": "Value"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DataHealth"
+                    }
+                  },
+                  "Property": "expected_value"
+                }
+              },
+              "queryRef": "DataHealth.expected_value",
+              "nativeQueryRef": "expected_value",
+              "displayName": "Expected"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DataHealth"
+                    }
+                  },
+                  "Property": "result"
+                }
+              },
+              "queryRef": "DataHealth.result",
+              "nativeQueryRef": "result",
+              "displayName": "Result"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "DataHealth"
+                  }
+                },
+                "Property": "load_month"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Quality-check results'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Quality-check results'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "62d773816beadd0e200f",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DataHealth"
+              }
+            },
+            "Property": "load_month"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "265d9692cd1a75821d73",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DataHealth"
+              }
+            },
+            "Property": "check_name"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "0e5aa0159825478baa98",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DataHealth"
+              }
+            },
+            "Property": "check_value"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "5df9215baab7e74fa1ad",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DataHealth"
+              }
+            },
+            "Property": "expected_value"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "0e96567aea0ebb53e99d",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DataHealth"
+              }
+            },
+            "Property": "result"
+          }
+        },
+        "type": "Categorical"
+      }
+    ]
+  }
+}

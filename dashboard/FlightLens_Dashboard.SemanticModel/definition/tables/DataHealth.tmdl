@@ -1,0 +1,74 @@
+table DataHealth
+	lineageTag: b65181c1-01bc-4db7-a44e-b2c7d06b9d2e
+
+	column load_month
+		dataType: string
+		lineageTag: 6c13918a-4f85-4223-82f0-518750661b38
+		summarizeBy: none
+		sourceColumn: load_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column check_name
+		dataType: string
+		lineageTag: b1f36211-f057-4dd4-8262-a5efaa9aee26
+		summarizeBy: none
+		sourceColumn: check_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column check_value
+		dataType: int64
+		formatString: #,0
+		lineageTag: b37f72ae-041a-468f-b6c7-c31912b60ba6
+		summarizeBy: none
+		sourceColumn: check_value
+
+		annotation SummarizationSetBy = Automatic
+
+	column expected_value
+		dataType: int64
+		formatString: #,0
+		lineageTag: 6049df39-8252-4b76-9d68-6302afbd6d69
+		summarizeBy: none
+		sourceColumn: expected_value
+
+		annotation SummarizationSetBy = Automatic
+
+	column passed
+		dataType: boolean
+		lineageTag: 80563b34-acfa-4cd4-8157-8e9f69caf850
+		summarizeBy: none
+		sourceColumn: passed
+
+		annotation SummarizationSetBy = Automatic
+
+	column checked_at
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: f0db33f4-0318-47f4-8732-6d25882dd311
+		summarizeBy: none
+		sourceColumn: checked_at
+
+		annotation SummarizationSetBy = Automatic
+
+	column result
+		dataType: string
+		lineageTag: 554ab781-ec34-4b2f-9489-5eb9ef1bbb01
+		summarizeBy: none
+		sourceColumn: result
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DataHealth = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "flightlens"),
+				    vw_data_health = Source{[Schema = "gold", Item = "vw_data_health"]}[Data],
+				    Added_result = Table.AddColumn(vw_data_health, "result", each if [passed] then "Pass" else "Fail", type text)
+				in
+				    Added_result
+
+	annotation PBI_ResultType = Table
+
