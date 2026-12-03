@@ -1,0 +1,23 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_ProTooling = ["DevMode"]
+
+annotation PBI_QueryOrder = ["Flights","Airports","DataHealth"]
+
+ref table Flights
+ref table Airports
+ref table DataHealth
+ref table DateTableTemplate_f5e35480-b292-4b30-8f0c-48710d1594f3
+ref table LocalDateTable_68057064-704b-411c-90be-751a34c3fc4e
+
+ref cultureInfo en-US
+

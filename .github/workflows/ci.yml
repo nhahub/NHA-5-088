@@ -1,0 +1,86 @@
+name: CI
+
+# Runs on every pull request and on every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  repo-checks:
+    name: Repo rules and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install test tools
+        run: pip install pytest ruff psycopg2-binary pandas requests
+
+      - name: No secret or data files committed
+        run: |
+          # Shared lookup tables and the assistant test questions are the only CSV files allowed
+          bad=$(git ls-files | grep -E '(^|/)\.env$|(^|/)\.env\.[^e]|\.(csv|parquet|zip|xlsx?)$' \
+                | grep -vE '^lookups/|^assistant/test_questions\.csv$' || true)
+          if [ -n "$bad" ]; then
+            echo "These files must not be in the repo:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "No .env or data files tracked"
+
+      - name: Lint the code
+        run: ruff check --select E4,E7,E9,F orchestration ingestion assistant spark ml warehouse
+
+      - name: Warehouse tests (database tests are skipped here)
+        run: pytest warehouse/tests -v
+
+      - name: Ingestion tests (no network, BTS and Open-Meteo are faked)
+        run: pytest ingestion/tests -v
+
+      - name: Silver tests (notebooks are read as text, no Spark needed)
+        run: pytest spark/tests -v
+
+      - name: ML tests (no training; checks the model notebook writes what the API reads)
+        run: pytest ml/tests -v
+
+      - name: Assistant tests (skipped here, they need the model and flights_v1.parquet)
+        # pytest exits with 5 when every test is skipped; that is expected here
+        run: pytest assistant/tests -v -rs || [ $? -eq 5 ]
+
+  airflow-dag:
+    name: Airflow DAGs load
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Airflow
+        run: |
+          pip install "apache-airflow==3.4.0" pytest \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-3.12.txt"
+
+      - name: Orchestration tests (DAGs in ingestion/dags must import)
+        run: pytest orchestration/tests -v
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check docker-compose.yml
+        run: |
+          cp .env.example .env
+          cd orchestration
+          docker compose --env-file ../.env config --quiet
+
+      - name: Build the pipeline image
+        working-directory: orchestration
+        run: docker build -t flightlens-airflow .

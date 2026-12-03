@@ -1,0 +1,78 @@
+table Airports
+	lineageTag: 5d7beb7c-77b4-497a-a099-274e164320cb
+
+	column airport_code
+		dataType: string
+		lineageTag: 1d154bd8-88c1-4725-99a7-73a2593834d2
+		summarizeBy: none
+		sourceColumn: airport_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column airport_name
+		dataType: string
+		lineageTag: 1771358f-2e01-423d-86bb-bc400e7ce5fe
+		summarizeBy: none
+		sourceColumn: airport_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column city
+		dataType: string
+		lineageTag: 3db21217-4feb-4675-95dc-6270cfdcb18c
+		dataCategory: City
+		summarizeBy: none
+		sourceColumn: city
+
+		annotation SummarizationSetBy = Automatic
+
+	column state_code
+		dataType: string
+		lineageTag: 5b64218e-e9db-4260-bd47-a054c55fa2f1
+		summarizeBy: none
+		sourceColumn: state_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column state_name
+		dataType: string
+		lineageTag: 1f1e812f-049d-4ee4-8748-0f4e02cc3451
+		dataCategory: StateOrProvince
+		summarizeBy: none
+		sourceColumn: state_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column latitude
+		dataType: double
+		lineageTag: de1b5288-7607-4072-a227-3f7c5ac16754
+		dataCategory: Latitude
+		summarizeBy: none
+		sourceColumn: latitude
+
+		annotation SummarizationSetBy = Automatic
+
+	column longitude
+		dataType: double
+		lineageTag: b9a1e66d-a3cb-4046-b274-d5cf87e47267
+		dataCategory: Longitude
+		summarizeBy: none
+		sourceColumn: longitude
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Airports = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "flightlens"),
+				    vw_airport_daily = Source{[Schema = "gold", Item = "vw_airport_daily"]}[Data],
+				    Kept_columns = Table.SelectColumns(vw_airport_daily, {
+				        "airport_code", "airport_name", "city", "state_code", "state_name", "latitude", "longitude"
+				    }),
+				    One_row_per_airport = Table.Distinct(Kept_columns)
+				in
+				    One_row_per_airport
+
+	annotation PBI_ResultType = Table
+

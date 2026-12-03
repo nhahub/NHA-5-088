@@ -1,0 +1,51 @@
+# FlightLens pipeline in Airflow.
+# Uses the same .env (top of the repo) and the same PostgreSQL (flightlens-pg) as the notebooks on your PC.
+#
+# Start (from the orchestration folder):  docker compose --env-file ../.env up -d --build
+# Open:                                   http://localhost:8080
+
+name: flightlens
+
+services:
+  airflow:
+    build: .
+    container_name: flightlens-airflow
+    # Passwords, months and Spark memory: the same .env every notebook reads
+    env_file: ../.env
+    environment:
+      # Paths inside the container. They replace the Windows paths of .env.
+      RAW_DIR: /data/raw
+      BRONZE_DIR: /data/bronze
+      WEATHER_DIR: /data/weather
+      SILVER_DIR: /data/silver
+      SILVER_QUARANTINE_DIR: /data/silver_quarantine
+      GOLD_DIR: /data/gold
+      EXPORTS_DIR: /data/exports
+      ML_OUTPUT_DIR: /data/ml
+      LOOKUPS_DIR: /opt/flightlens/repo/lookups
+      # flightlens-pg runs on your PC, outside this container
+      POSTGRES_HOST: host.docker.internal
+      POSTGRES_PORT: "5432"
+      # Airflow
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/flightlens/repo/ingestion/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      # Local use only: everyone who opens the UI is admin, no login page
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      FLIGHTLENS_REPO_DIR: /opt/flightlens/repo
+      FLIGHTLENS_RUN_DIR: /opt/flightlens/run
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${AIRFLOW_HOST_PORT:-8080}:8080"
+    volumes:
+      # The repo: DAGs and notebooks run from here
+      - ..:/opt/flightlens/repo
+      # The data folder (DATA_DIR in .env)
+      - ${DATA_DIR:?DATA_DIR is missing; start with --env-file ../.env}:/data
+      # Executed notebooks of every run
+      - runs:/opt/flightlens/run
+    restart: unless-stopped
+
+volumes:
+  runs:

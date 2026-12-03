@@ -12,9 +12,15 @@ How the team works in this repository. Every change goes through a branch and a 
 4. **Push the branch:** `git push -u origin <branch-name>`
 5. **Open a pull request** into `main` and fill in the description
 6. **Review:** another team member reviews and approves it
-7. **Merge** after approval, then delete the branch
+7. **Merge:** Nepal (repository owner) merges after approval, then the branch is deleted
 
-Nobody pushes directly to `main`.
+Nobody pushes directly to `main`, and nobody merges their own pull request.
+
+### Running the code
+
+Everyone runs the code on their own PC, the same way: notebooks in VS Code, settings in one `.env` at the top of the repo, and data in a folder outside the repo. No Google Colab. The one-time setup and the first two cells of every notebook are in `LOCAL_SETUP.md`.
+
+Before every commit, clear the outputs of the notebooks you changed.
 
 ---
 
@@ -62,11 +68,12 @@ Add star schema DDL for the Gold layer
 
 | Folder | Owner |
 |---|---|
-| `ingestion/` | Asmaa Adel Ali |
+| `ingestion/` (BTS download, Bronze, hourly weather, tests, Airflow DAGs in `ingestion/dags/`) | Asmaa Adel Ali |
 | `spark/` | Mosaab Mohamed Mohamed |
 | `warehouse/`, `dashboard/` | Nepal Adel Ali |
 | `ml/` | Omar Emad Hamdy |
-| `assistant/` | Abdelrahman Mahmoud Mohamed |
+| `assistant/`, `orchestration/`, `.github/` | Abdelrahman Mahmoud Mohamed |
+| `.env.example`, `LOCAL_SETUP.md`, `requirements.txt`, `.gitignore` (top of the repo) | Nepal Adel Ali |
 | `tests/`, `docs/` | All members |
 
 Changes in another member's folder should be reviewed by that member.
@@ -75,8 +82,8 @@ Changes in another member's folder should be reviewed by that member.
 
 ## 6. Never commit
 
-* **Data files** (`.csv`, `.parquet`, `.zip`): keep them in the local `data/` folder
-* **Secrets:** passwords and API keys live in `.env`, which is ignored; share an `.env.example` without real values instead
+* **Data files** (`.csv`, `.parquet`, `.zip`, Delta folders): keep them in your data folder outside the repo (the folders in `.env`)
+* **Secrets:** passwords and API keys live in `.env` at the top of the repo, which is ignored; `.env.example` lists the same settings without real values
 * **Generated files:** `__pycache__/`, `.ipynb_checkpoints/`, logs, MLflow runs
 
 `.gitignore` already blocks these, but check `git status` before every commit.

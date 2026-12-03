@@ -1,0 +1,412 @@
+table Flights
+	lineageTag: 60f87aba-bcee-47c1-a760-3610e2e42004
+
+	measure 'Total Flights' = COUNTROWS ( Flights )
+		formatString: #,0
+		lineageTag: ecd5c9f8-e52e-4006-a1d0-72bf81a1c9b1
+
+	measure 'On Time Flights' = CALCULATE ( [Total Flights], Flights[flight_status] = "On time" )
+		formatString: #,0
+		lineageTag: 8c7ffa16-a0e3-4c92-a5a4-ff267c60529f
+
+	measure 'Delayed Flights' = CALCULATE ( [Total Flights], Flights[flight_status] = "Delayed" )
+		formatString: #,0
+		lineageTag: 5088ad17-727f-460c-a768-10ea5e55defe
+
+	measure 'Cancelled Flights' = CALCULATE ( [Total Flights], Flights[flight_status] = "Cancelled" )
+		formatString: #,0
+		lineageTag: dc839058-3706-46cf-869f-e9d3c8f35655
+
+	measure 'Diverted Flights' = CALCULATE ( [Total Flights], Flights[flight_status] = "Diverted" )
+		formatString: #,0
+		lineageTag: 2161ad84-5caf-4050-b944-71980a218ec4
+
+	measure 'Completed Flights' = [On Time Flights] + [Delayed Flights]
+		formatString: #,0
+		lineageTag: 2b114145-2149-412e-b170-9605d7bdd51a
+
+	measure 'On Time %' = DIVIDE ( [On Time Flights], [Completed Flights] )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 06fc9179-f228-42c9-8df7-8a54b1a0027f
+
+	measure 'Delay %' = DIVIDE ( [Delayed Flights], [Completed Flights] )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 5ea6f5be-08c2-49f1-ac5d-18f905fd9848
+
+	measure 'Cancellation %' = DIVIDE ( [Cancelled Flights], [Total Flights] )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: b58a43b7-171e-4920-aa7d-f709e9fcda32
+
+	measure 'Avg Arrival Delay (min)' = CALCULATE ( AVERAGE ( Flights[arr_delay_min] ), Flights[flight_status] IN { "On time", "Delayed" } )
+		formatString: #,0.0
+		lineageTag: 0eca7552-0d47-42b3-8016-41f0290ef44b
+
+	measure 'Avg Departure Delay (min)' = CALCULATE ( AVERAGE ( Flights[dep_delay_min] ), Flights[flight_status] <> "Cancelled" )
+		formatString: #,0.0
+		lineageTag: 9d7c0640-6703-4f5c-b7f2-93690a191e1f
+
+	measure 'Delayed Departures %' = DIVIDE ( CALCULATE ( [Total Flights], Flights[dep_delay_min] >= 15, Flights[flight_status] <> "Cancelled" ), CALCULATE ( [Total Flights], Flights[flight_status] <> "Cancelled" ) )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: df199ce1-d66b-4271-a5b7-44231812a100
+
+	measure 'Carrier Delay (min)' = SUM ( Flights[carrier_delay_min] )
+		formatString: #,0
+		lineageTag: b467fa24-9731-4411-81d3-8a7d98b14681
+
+	measure 'Weather Delay (min)' = SUM ( Flights[weather_delay_min] )
+		formatString: #,0
+		lineageTag: 0451abc9-5cf3-4150-92e4-96d9c1a6abca
+
+	measure 'NAS Delay (min)' = SUM ( Flights[nas_delay_min] )
+		formatString: #,0
+		lineageTag: 8dee4793-f4d4-48dc-b715-3fc0d9861590
+
+	measure 'Security Delay (min)' = SUM ( Flights[security_delay_min] )
+		formatString: #,0
+		lineageTag: 7e5e2b02-1a79-4707-bdc1-3ae79c1ef3e3
+
+	measure 'Late Aircraft Delay (min)' = SUM ( Flights[late_aircraft_delay_min] )
+		formatString: #,0
+		lineageTag: be653b6b-3a13-42e4-b32c-1aa32c343b90
+
+	measure 'Total Cause Delay (min)' = [Carrier Delay (min)] + [Weather Delay (min)] + [NAS Delay (min)] + [Security Delay (min)] + [Late Aircraft Delay (min)]
+		formatString: #,0
+		lineageTag: 514930f1-cb50-44b7-b4cb-907e6111e81c
+
+	measure 'Route Delay % (min 100 flights)' = IF ( [Completed Flights] >= 100, [Delay %] )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 27d23d6f-997f-4ee5-b467-6b72180a011b
+
+	measure Routes = DISTINCTCOUNT ( Flights[route_code] )
+		formatString: #,0
+		lineageTag: 76a4e9be-82ca-45b8-8ea9-99c0de6de794
+
+	measure 'Flights Card' = IF ( ISBLANK ( [Total Flights] ), "No flights", FORMAT ( [Total Flights], "#,0" ) )
+		lineageTag: 16710a45-482e-4d47-97e3-502e19664634
+
+	measure 'Worst Hour' = VAR t = TOPN ( 1, VALUES ( Flights[dep_hour] ), [Delay %], DESC ) RETURN IF ( ISBLANK ( [Total Flights] ), "No flights", FORMAT ( MAXX ( t, Flights[dep_hour] ), "00" ) & ":00" )
+		lineageTag: 1fda54b1-45f5-4676-9741-f35292f610f5
+
+	measure 'Last Load' = MAX ( DataHealth[checked_at] )
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 2d1df2ba-6fe1-4ea2-85e6-9fe0eaab3bcc
+
+	measure 'Checks Passed' = CALCULATE ( COUNTROWS ( DataHealth ), DataHealth[passed] = TRUE () ) + 0
+		formatString: #,0
+		lineageTag: 9f0af399-8a1d-46c8-bd82-b0a3fa2078a8
+
+	measure 'Checks Failed' = CALCULATE ( COUNTROWS ( DataHealth ), DataHealth[passed] = FALSE () ) + 0
+		formatString: #,0
+		lineageTag: 8ed4fa22-1453-4cf7-9e1a-e15f5f04c9a1
+
+	measure 'Rows Loaded' = CALCULATE ( SUM ( DataHealth[check_value] ), DataHealth[check_name] = "rows_in_gold" )
+		formatString: #,0
+		lineageTag: c1f55d8f-a011-464e-bfd2-c740654439b9
+
+	measure 'Rows In Files' = CALCULATE ( SUM ( DataHealth[check_value] ), DataHealth[check_name] = "rows_in_file" )
+		formatString: #,0
+		lineageTag: 93f69681-c1c7-4057-a569-97b2f01b2593
+
+	measure 'Rows Quarantined' = CALCULATE ( SUM ( DataHealth[check_value] ), DataHealth[check_name] = "rows_quarantined" ) + 0
+		formatString: #,0
+		lineageTag: a0fd5fac-2ee8-4427-9d2f-f2554288a6ba
+
+	measure 'Worst Airport Rank' = IF ( [Completed Flights] >= 1000, RANKX ( FILTER ( ALLSELECTED ( Airports ), [Completed Flights] >= 1000 ), [On Time %], , ASC, SKIP ), 9999 )
+		formatString: 0
+		lineageTag: 5d2785c2-34f6-41bb-a68b-7a558cb816d8
+
+	measure 'Cancel Airport Rank' = VAR c = CALCULATE ( [Cancelled Flights], REMOVEFILTERS ( Flights[cancellation_reason] ) ) RETURN IF ( c > 0, RANKX ( ALLSELECTED ( Airports ), CALCULATE ( [Cancelled Flights], REMOVEFILTERS ( Flights[cancellation_reason] ) ), c, DESC, SKIP ), 9999 )
+		formatString: 0
+		lineageTag: 1ea64651-c21d-4ad0-ac24-266002b64872
+
+	measure 'Cause Airport Rank' = IF ( [Total Cause Delay (min)] > 0, RANKX ( ALLSELECTED ( Airports ), [Total Cause Delay (min)], , DESC, SKIP ), 9999 )
+		formatString: 0
+		lineageTag: 7b787789-41da-4227-bd01-dfe0b405664d
+
+	measure 'Worst Route Rank' = IF ( [Completed Flights] >= 100, RANKX ( FILTER ( ALLSELECTED ( Flights[route_code] ), [Completed Flights] >= 100 ), [Delay %], , DESC, SKIP ), 9999 )
+		formatString: 0
+		lineageTag: 93b5d827-44e3-478a-9856-e12727624b96
+
+	measure 'Destination Rank' = RANKX ( ALLSELECTED ( Flights[dest_code] ), [Total Flights], , DESC, SKIP )
+		formatString: 0
+		lineageTag: f938dd85-6571-4a25-a93d-4fffe41d0bf5
+
+	measure 'Avg Distance (miles)' = AVERAGE ( Flights[distance_miles] )
+		formatString: #,0
+		lineageTag: 2588147a-2773-419d-b855-e4971042d25c
+
+	measure 'Airport Latitude' = MAX ( Airports[latitude] )
+		formatString: 0.00
+		lineageTag: 53fbe73b-7202-4add-8b02-2e27f3ba80f5
+
+	measure 'Airport Longitude' = MAX ( Airports[longitude] )
+		formatString: 0.00
+		lineageTag: d5247c73-2d56-43b8-9ab1-c1aa81853a20
+
+	measure 'Bad Weather Flights' = CALCULATE ( [Total Flights], Flights[dep_weather_category] IN { "Snow", "Heavy rain", "Rain", "Strong wind" } )
+		formatString: #,0
+		lineageTag: e284b383-f772-4d11-a7ef-d4f410f76a25
+
+	measure 'Bad Weather %' = DIVIDE ( [Bad Weather Flights], [Total Flights] )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: b62c73c7-bad0-4054-beaa-1ffcc8bddbea
+
+	measure 'Delay % Dry' = CALCULATE ( [Delay %], Flights[dep_weather_category] = "Dry" )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 6805d465-f1c7-4244-8cc5-447d0eb8f2c2
+
+	measure 'Delay % Bad Weather' = CALCULATE ( [Delay %], Flights[dep_weather_category] IN { "Snow", "Heavy rain", "Rain", "Strong wind" } )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: bfe58a2a-4f95-453e-836d-f306a6061ecf
+
+	measure 'Cancellation % Snow' = CALCULATE ( [Cancellation %], Flights[dep_weather_category] = "Snow" )
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 146fa2d0-e2cb-4a8d-966b-35547fe32979
+
+	measure 'Weather Airport Rank' = IF ( [Bad Weather Flights] > 0, RANKX ( ALLSELECTED ( Airports ), [Bad Weather Flights], , DESC, SKIP ), 9999 )
+		formatString: 0
+		lineageTag: 57691d2e-8cf1-4909-b5e3-9fabd2efe5b1
+
+	column full_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: d1d98701-60b6-45f0-a5cb-50016c899334
+		summarizeBy: none
+		sourceColumn: full_date
+
+		variation Variation
+			isDefault
+			relationship: abf7c7c0-8715-4991-a787-6a8d18ad2f7d
+			defaultHierarchy: LocalDateTable_68057064-704b-411c-90be-751a34c3fc4e.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year_month
+		dataType: string
+		lineageTag: 3504d20d-060b-489b-b016-f052f30fb902
+		summarizeBy: none
+		sourceColumn: year_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_name
+		dataType: string
+		lineageTag: 641db712-6c10-439d-8b1c-c3c5b5a21ca8
+		summarizeBy: none
+		sourceColumn: month_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column day_name
+		dataType: string
+		lineageTag: 83bf82cd-1070-45ae-ad97-9b6da3683338
+		summarizeBy: none
+		sourceColumn: day_name
+		sortByColumn: day_of_week
+
+		annotation SummarizationSetBy = Automatic
+
+	column day_of_week
+		dataType: int64
+		formatString: 0
+		lineageTag: f22878ff-e619-4376-8c05-d1c16a85be77
+		summarizeBy: sum
+		sourceColumn: day_of_week
+
+		annotation SummarizationSetBy = Automatic
+
+	column carrier_name
+		dataType: string
+		lineageTag: 411ef3b9-a8d4-4eb5-940b-0499690a83b1
+		summarizeBy: none
+		sourceColumn: carrier_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column origin_code
+		dataType: string
+		lineageTag: ad36db4a-c7f6-4575-a76b-b15dda84a99c
+		summarizeBy: none
+		sourceColumn: origin_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column dest_code
+		dataType: string
+		lineageTag: 62701ae0-930e-4acb-932c-c3ac4fa403d1
+		summarizeBy: none
+		sourceColumn: dest_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column route_code
+		dataType: string
+		lineageTag: 6308004b-a4d6-4d53-90f7-741e9edd1d2c
+		summarizeBy: none
+		sourceColumn: route_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column distance_miles
+		dataType: int64
+		formatString: #,0
+		lineageTag: a8ccaaf8-183b-4a2b-8a24-3b08780b27df
+		summarizeBy: sum
+		sourceColumn: distance_miles
+
+		annotation SummarizationSetBy = Automatic
+
+	column distance_group
+		dataType: string
+		lineageTag: d2eec9f1-e4cb-47c6-bd0a-8f290fee00fe
+		summarizeBy: none
+		sourceColumn: distance_group
+		sortByColumn: distance_group_order
+
+		annotation SummarizationSetBy = Automatic
+
+	column distance_group_order
+		dataType: int64
+		formatString: 0
+		lineageTag: dfbeb4e4-278e-4fa6-aca2-e7f192552d50
+		summarizeBy: sum
+		sourceColumn: distance_group_order
+
+		annotation SummarizationSetBy = Automatic
+
+	column dep_hour
+		dataType: int64
+		formatString: 0
+		lineageTag: 3a55aea3-5ab5-4d2d-b03d-2f2a8d49a16d
+		summarizeBy: sum
+		sourceColumn: dep_hour
+
+		annotation SummarizationSetBy = Automatic
+
+	column dep_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: ed79ab6f-42ec-49ea-bd40-187120f54e58
+		summarizeBy: sum
+		sourceColumn: dep_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column arr_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: e2bb3c6d-bfd8-4427-b1d6-e58562f432bc
+		summarizeBy: sum
+		sourceColumn: arr_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column flight_status
+		dataType: string
+		lineageTag: 0410812d-753b-48ae-ab04-b7246a2e8d7e
+		summarizeBy: none
+		sourceColumn: flight_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column cancellation_reason
+		dataType: string
+		lineageTag: 8bdd1efd-cc0f-4df7-8583-077eb150f317
+		summarizeBy: none
+		sourceColumn: cancellation_reason
+
+		annotation SummarizationSetBy = Automatic
+
+	column carrier_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: 83abe34c-1b71-4413-8364-dfdba3805321
+		summarizeBy: sum
+		sourceColumn: carrier_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column weather_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: 12490ea6-6654-41bb-a1e6-a3d920026f0e
+		summarizeBy: sum
+		sourceColumn: weather_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column nas_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: ea8cbcd5-b513-40c1-98aa-11edf5439312
+		summarizeBy: sum
+		sourceColumn: nas_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column security_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: 23cabbeb-e6dd-49b1-a601-ce82848c5541
+		summarizeBy: sum
+		sourceColumn: security_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column late_aircraft_delay_min
+		dataType: int64
+		formatString: #,0
+		lineageTag: 92b7b2f9-4fbf-47c5-a13c-25f734ead217
+		summarizeBy: sum
+		sourceColumn: late_aircraft_delay_min
+
+		annotation SummarizationSetBy = Automatic
+
+	column dep_weather_category
+		dataType: string
+		lineageTag: 61f3a22d-fac9-4dbf-b37f-24a8351b81d6
+		summarizeBy: none
+		sourceColumn: dep_weather_category
+		sortByColumn: weather_order
+
+		annotation SummarizationSetBy = Automatic
+
+	column weather_order
+		dataType: int64
+		formatString: 0
+		isHidden
+		lineageTag: ed870aa6-c67e-43a0-b541-c47e674480b0
+		summarizeBy: none
+		sourceColumn: weather_order
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Flights = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "flightlens"),
+				    vw_flights = Source{[Schema = "gold", Item = "vw_flights"]}[Data],
+				    Kept_columns = Table.SelectColumns(vw_flights, {
+				        "full_date", "year_month", "month_name", "day_name", "day_of_week",
+				        "carrier_name", "origin_code", "dest_code", "route_code",
+				        "distance_miles", "distance_group", "distance_group_order", "dep_hour",
+				        "dep_delay_min", "arr_delay_min", "flight_status", "cancellation_reason",
+				        "carrier_delay_min", "weather_delay_min", "nas_delay_min",
+				        "security_delay_min", "late_aircraft_delay_min", "dep_weather_category"
+				    }),
+				    Weather_known = Table.ReplaceValue(Kept_columns, null, "No data", Replacer.ReplaceValue, {"dep_weather_category"}),
+				    Added_weather_order = Table.AddColumn(Weather_known, "weather_order", each
+				        if [dep_weather_category] = "Snow" then 1
+				        else if [dep_weather_category] = "Heavy rain" then 2
+				        else if [dep_weather_category] = "Rain" then 3
+				        else if [dep_weather_category] = "Strong wind" then 4
+				        else if [dep_weather_category] = "Dry" then 5
+				        else 6, Int64.Type)
+				in
+				    Added_weather_order
+
+	annotation PBI_ResultType = Table
+

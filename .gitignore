@@ -1,53 +1,51 @@
-# Data (the BTS files are ~540 MB; never commit raw or processed data)
-data/*
-!data/README.md
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Data (never committed)
+data/
 *.csv
 *.parquet
 *.zip
 *.xls
 *.xlsx
-*.db
 
-# Delta Lake / Spark output
+# Spark, Java and Jupyter output
+hs_err_pid*.log
+replay_pid*.log
+*.log
 spark-warehouse/
 metastore_db/
 derby.log
 *.crc
-
-# Secrets
-.env
-.env.*
-!.env.example
+.ipynb_checkpoints/
 
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
-env/
-*.egg-info/
-.pytest_cache/
-.coverage
-htmlcov/
 
-# Jupyter
-.ipynb_checkpoints/
-
-# Airflow
-airflow/logs/
-logs/
-*.log
-
-# MLflow
-mlruns/
-mlartifacts/
-
-# Power BI temporary files
+# Power BI local files
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+**/.pbi/editorSettings.json
 ~$*
 *.pbix.bak
 
-# Editors and OS
+# Backups and editors
+notebooks_backup_*/
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local runs: logs folder, model runs and database copies
+logs/
+mlruns/
+*.dump
+
+# Small CSV files that belong in the repo
+!assistant/test_questions.csv
+!lookups/*.csv

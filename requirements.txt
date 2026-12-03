@@ -1,0 +1,18 @@
+# Python packages for the whole repo (run on your PC, Python 3.11 or newer)
+pyspark==4.2.0
+delta-spark==4.4.1
+pandas
+pyarrow
+psycopg2-binary
+requests
+ipykernel
+pytest
+# ml/
+scikit-learn
+lightgbm
+mlflow
+# assistant/
+fastapi
+uvicorn
+# assistant/tests (FastAPI TestClient)
+httpx

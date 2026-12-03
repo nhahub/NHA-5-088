@@ -1,0 +1,78 @@
+// FlightLens measures
+// Power BI Desktop > DAX query view > paste this whole file > Run
+// Then click "Update model with changes" (or the "Update model" link above each measure) to save them in the Flights table.
+//
+// Definitions (same on every page and in the assistant):
+//   completed flights = On time + Delayed (not cancelled, not diverted)
+//   on-time %         = on-time flights / completed flights
+//   delay %           = delayed flights (15+ min late) / completed flights
+//   cancellation %    = cancelled flights / all scheduled flights
+
+DEFINE
+    MEASURE Flights[Total Flights] = COUNTROWS ( Flights )
+    MEASURE Flights[On Time Flights] = CALCULATE ( [Total Flights], Flights[flight_status] = "On time" )
+    MEASURE Flights[Delayed Flights] = CALCULATE ( [Total Flights], Flights[flight_status] = "Delayed" )
+    MEASURE Flights[Cancelled Flights] = CALCULATE ( [Total Flights], Flights[flight_status] = "Cancelled" )
+    MEASURE Flights[Diverted Flights] = CALCULATE ( [Total Flights], Flights[flight_status] = "Diverted" )
+    MEASURE Flights[Completed Flights] = [On Time Flights] + [Delayed Flights]
+
+    MEASURE Flights[On Time %] = DIVIDE ( [On Time Flights], [Completed Flights] )
+    MEASURE Flights[Delay %] = DIVIDE ( [Delayed Flights], [Completed Flights] )
+    MEASURE Flights[Cancellation %] = DIVIDE ( [Cancelled Flights], [Total Flights] )
+
+    MEASURE Flights[Avg Arrival Delay (min)] =
+        CALCULATE ( AVERAGE ( Flights[arr_delay_min] ), Flights[flight_status] IN { "On time", "Delayed" } )
+    MEASURE Flights[Avg Departure Delay (min)] =
+        CALCULATE ( AVERAGE ( Flights[dep_delay_min] ), Flights[flight_status] <> "Cancelled" )
+    MEASURE Flights[Delayed Departures %] =
+        DIVIDE (
+            CALCULATE ( [Total Flights], Flights[dep_delay_min] >= 15, Flights[flight_status] <> "Cancelled" ),
+            CALCULATE ( [Total Flights], Flights[flight_status] <> "Cancelled" )
+        )
+
+    // Delay causes: BTS fills these only for flights that arrived 15+ minutes late
+    MEASURE Flights[Carrier Delay (min)] = SUM ( Flights[carrier_delay_min] )
+    MEASURE Flights[Weather Delay (min)] = SUM ( Flights[weather_delay_min] )
+    MEASURE Flights[NAS Delay (min)] = SUM ( Flights[nas_delay_min] )
+    MEASURE Flights[Security Delay (min)] = SUM ( Flights[security_delay_min] )
+    MEASURE Flights[Late Aircraft Delay (min)] = SUM ( Flights[late_aircraft_delay_min] )
+    MEASURE Flights[Total Cause Delay (min)] =
+        [Carrier Delay (min)] + [Weather Delay (min)] + [NAS Delay (min)]
+            + [Security Delay (min)] + [Late Aircraft Delay (min)]
+
+    // Routes page: only routes with at least 100 completed flights count
+    MEASURE Flights[Route Delay % (min 100 flights)] =
+        IF ( [Completed Flights] >= 100, [Delay %] )
+
+    // Cards show "No flights" when the filters match nothing
+    MEASURE Flights[Flights Card] =
+        IF ( ISBLANK ( [Total Flights] ), "No flights", FORMAT ( [Total Flights], "#,0" ) )
+
+    // Data health page
+    MEASURE Flights[Last Load] = MAX ( DataHealth[checked_at] )
+    MEASURE Flights[Checks Passed] = CALCULATE ( COUNTROWS ( DataHealth ), DataHealth[passed] = TRUE () )
+    MEASURE Flights[Checks Failed] = CALCULATE ( COUNTROWS ( DataHealth ), DataHealth[passed] = FALSE () )
+    MEASURE Flights[Rows Loaded] = CALCULATE ( SUM ( DataHealth[check_value] ), DataHealth[check_name] = "rows_in_gold" )
+    MEASURE Flights[Rows In Files] = CALCULATE ( SUM ( DataHealth[check_value] ), DataHealth[check_name] = "rows_in_file" )
+    MEASURE Flights[Rows Quarantined] = CALCULATE ( SUM ( DataHealth[check_value] ), DataHealth[check_name] = "rows_quarantined" )
+
+    // Weather page: weather at the departure airport in the hour of the scheduled departure
+    // Bad weather = Snow, Heavy rain, Rain or Strong wind (see warehouse/DATA_DICTIONARY.md, weather_hourly)
+    MEASURE Flights[Bad Weather Flights] =
+        CALCULATE ( [Total Flights], Flights[dep_weather_category] IN { "Snow", "Heavy rain", "Rain", "Strong wind" } )
+    MEASURE Flights[Bad Weather %] = DIVIDE ( [Bad Weather Flights], [Total Flights] )
+    MEASURE Flights[Delay % Dry] = CALCULATE ( [Delay %], Flights[dep_weather_category] = "Dry" )
+    MEASURE Flights[Delay % Bad Weather] =
+        CALCULATE ( [Delay %], Flights[dep_weather_category] IN { "Snow", "Heavy rain", "Rain", "Strong wind" } )
+    MEASURE Flights[Cancellation % Snow] = CALCULATE ( [Cancellation %], Flights[dep_weather_category] = "Snow" )
+    MEASURE Flights[Weather Airport Rank] =
+        IF ( [Bad Weather Flights] > 0, RANKX ( ALLSELECTED ( Airports ), [Bad Weather Flights], , DESC, SKIP ), 9999 )
+
+EVALUATE
+    SUMMARIZECOLUMNS (
+        "Flights", [Total Flights],
+        "On Time %", [On Time %],
+        "Delay %", [Delay %],
+        "Cancellation %", [Cancellation %],
+        "Avg Arrival Delay (min)", [Avg Arrival Delay (min)]
+    )

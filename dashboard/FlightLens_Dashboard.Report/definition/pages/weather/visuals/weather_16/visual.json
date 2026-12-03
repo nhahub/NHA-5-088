@@ -1,0 +1,52 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "weather_16",
+  "position": {
+    "x": 240,
+    "y": 1040,
+    "z": 17000,
+    "height": 36,
+    "width": 1300,
+    "tabOrder": 17000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Weather at the departure airport in the hour of the scheduled departure (Open-Meteo, airport local time). Bad weather = snow, rain, or wind gusts of 50 km/h or more.",
+                    "textStyle": {
+                      "fontSize": "10pt",
+                      "color": "#C9D6D0"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "general": [
+        {
+          "properties": {
+            "altText": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Note about delay causes'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

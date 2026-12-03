@@ -1,0 +1,156 @@
+{
+  "name": "FlightLens",
+  "dataColors": [
+    "#2EC4B6",
+    "#B9A3F0",
+    "#E4777F",
+    "#8FE3D1",
+    "#0E6B6B",
+    "#F2B134",
+    "#C94F5A",
+    "#F3F4F6"
+  ],
+  "foreground": "#F3F4F6",
+  "foregroundNeutralSecondary": "#C9D6D0",
+  "background": "#101614",
+  "backgroundLight": "#18201D",
+  "tableAccent": "#2EC4B6",
+  "good": "#2EC4B6",
+  "neutral": "#F2B134",
+  "bad": "#C94F5A",
+  "maximum": "#F2B134",
+  "center": "#33433D",
+  "minimum": "#101614",
+  "textClasses": {
+    "title": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 14,
+      "color": "#F3F4F6"
+    },
+    "header": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 12,
+      "color": "#F3F4F6"
+    },
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 10,
+      "color": "#F3F4F6"
+    },
+    "callout": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 24,
+      "color": "#F3F4F6"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#101614"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#33433D"
+              }
+            },
+            "radius": 6
+          }
+        ],
+        "title": [
+          {
+            "show": true,
+            "fontFamily": "Segoe UI Semibold",
+            "fontSize": 14,
+            "fontColor": {
+              "solid": {
+                "color": "#F3F4F6"
+              }
+            }
+          }
+        ],
+        "categoryAxis": [
+          {
+            "fontSize": 10
+          }
+        ],
+        "valueAxis": [
+          {
+            "fontSize": 10
+          }
+        ],
+        "labels": [
+          {
+            "fontSize": 10
+          }
+        ],
+        "legend": [
+          {
+            "fontSize": 10
+          }
+        ]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#101614"
+              }
+            },
+            "transparency": 0
+          }
+        ]
+      }
+    },
+    "card": {
+      "*": {
+        "labels": [
+          {
+            "fontFamily": "Segoe UI Semibold",
+            "fontSize": 24,
+            "color": {
+              "solid": {
+                "color": "#F3F4F6"
+              }
+            }
+          }
+        ],
+        "categoryLabels": [
+          {
+            "show": true,
+            "fontSize": 10,
+            "color": {
+              "solid": {
+                "color": "#C9D6D0"
+              }
+            }
+          }
+        ],
+        "background": [
+          {
+            "show": true,
+            "color": {
+              "solid": {
+                "color": "#18201D"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
