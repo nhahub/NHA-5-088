@@ -375,8 +375,8 @@ table Flights
 
 	column weather_order
 		dataType: int64
-		formatString: 0
 		isHidden
+		formatString: 0
 		lineageTag: ed870aa6-c67e-43a0-b541-c47e674480b0
 		summarizeBy: none
 		sourceColumn: weather_order

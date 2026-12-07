@@ -6,6 +6,7 @@
 #   uvicorn assistant.api:app --reload
 # then open http://localhost:8000/docs to try it in the browser.
 
+import decimal
 import json
 import os
 import re
@@ -15,6 +16,7 @@ import lightgbm
 import pandas as pd
 import requests
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 # ---------------------------------------------------------------
@@ -53,6 +55,10 @@ print(f"model loaded ({len(meta['features'])} features, threshold {THRESHOLD}), 
 
 app = FastAPI(title="FlightLens assistant",
               description="Predict flight delays and answer questions about US flights (July to December 2025)")
+
+# Let a page opened from a file or another local port (the Ops Center demo) call the API.
+# The API only reads data, and it runs on the local computer.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET", "POST"], allow_headers=["*"])
 
 
 @app.get("/health")
@@ -187,22 +193,36 @@ def ask(request: QuestionRequest):
     # 4c. Ask the language model for one PostgreSQL SELECT query
     prompt = ("You write PostgreSQL queries for a database of US domestic flights from July to December 2025.\n"
               "Use only these views (schema gold):\n" + schema_text +
-              "Percentages in the views are already 0-100. A flight is delayed when it arrived 15 or more minutes late.\n"
+              "Percentages in the views are already 0-100; use a percentage column when the view has one.\n"
+              "Use the same definitions as the dashboard: delay % = flights that arrived 15 or more minutes late "
+              "/ completed flights (not cancelled and not diverted) * 100; cancellation % = cancelled flights "
+              "/ all scheduled flights * 100. Round percentages to 1 decimal.\n"
               f"Return only one SELECT query, no explanation, no markdown, at most {MAX_ROWS} rows.\n"
               "Question: " + request.question)
-    llm_model = settings.get("LLM_MODEL") or "gemini-2.5-flash"
-    response = requests.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{llm_model}:generateContent",
-        headers={"x-goog-api-key": settings["LLM_API_KEY"], "Content-Type": "application/json"},
-        json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0}},
-        timeout=60)
+    llm_model = settings.get("LLM_MODEL") or "gemini-flash-lite-latest"
+    try:
+        response = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{llm_model}:generateContent",
+            headers={"x-goog-api-key": settings["LLM_API_KEY"], "Content-Type": "application/json"},
+            json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0}},
+            timeout=60)
+    except requests.RequestException:
+        connection.close()
+        raise HTTPException(status_code=504, detail="the language model did not answer in time, try again")
     if response.status_code != 200:
         connection.close()
         raise HTTPException(status_code=502, detail=f"language model error {response.status_code}")
-    sql = response.json()["candidates"][0]["content"]["parts"][0]["text"]
+    # the answer can be empty, for example when the language model refuses the question
+    try:
+        sql = response.json()["candidates"][0]["content"]["parts"][0]["text"]
+    except (ValueError, KeyError, IndexError):
+        connection.close()
+        raise HTTPException(status_code=502, detail="the language model gave no SQL for this question, try asking it in another way")
 
     # 4d. Clean the answer and check it is a single read-only SELECT
     sql = sql.replace("```sql", "").replace("```", "").strip().rstrip(";").strip()
+    # one line, easier to read in the answer
+    sql = " ".join(sql.split())
     words = re.findall(r"[a-z_]+", sql.lower())
     if not (sql.lower().startswith("select") or sql.lower().startswith("with")):
         connection.close()
@@ -221,8 +241,18 @@ def ask(request: QuestionRequest):
         raise HTTPException(status_code=400, detail={"error": str(error).strip(), "sql": sql})
     connection.close()
 
+    # numbers from PostgreSQL NUMERIC columns come back as Decimal: send them as plain numbers
     rows_out = []
     for row in result_rows:
-        rows_out.append({column_names[i]: (value if isinstance(value, (int, float, str, type(None))) else str(value))
-                         for i, value in enumerate(row)})
+        row_out = {}
+        for i, value in enumerate(row):
+            if isinstance(value, decimal.Decimal):
+                if value == value.to_integral_value():
+                    value = int(value)
+                else:
+                    value = float(value)
+            elif not isinstance(value, (int, float, str, type(None))):
+                value = str(value)
+            row_out[column_names[i]] = value
+        rows_out.append(row_out)
     return {"question": request.question, "sql": sql, "columns": column_names, "rows": rows_out}

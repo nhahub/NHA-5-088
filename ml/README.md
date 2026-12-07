@@ -104,7 +104,7 @@ This threshold (0.192) is saved in `model_meta.json` as `threshold`, so the API 
 ## Limits
 
 - **Weather is observed, not forecast.** The file holds the weather that happened (ERA5). Two hours before departure only a forecast exists, so real performance can be lower. The model without weather reaches ROC-AUC 0.784, with weather 0.800.
-- **Same-day features need live data.** Features such as the previous flight's delay and the airport's delays today mean the API cannot work from carrier, airports, date and hour alone. The inputs of the API are still to be agreed with the team.
+- **Same-day features need live data.** Features such as the previous flight's delay and the airport's delays today mean the API cannot work from carrier, airports, date and hour alone. The assistant API (`assistant/`) takes those 5 inputs and finds the scheduled flight in `flights_v1.parquet` to get the other columns, so it replays July to December 2025; a live version would need today's data.
 - **Empty previous-flight delay (checked with the Gold owner, not a leak):** December ROC-AUC is higher when the previous flight is unknown (0.822, 217,577 flights) than when it is known (0.783, 354,347 flights). Section 5 of `01_data_check.ipynb` shows why: the empty cases are very different from each other (all months, flights with a target).
 
 | Case | Flights | Delay rate |

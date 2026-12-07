@@ -23,7 +23,7 @@
                     "value": "Weather at the departure airport in the hour of the scheduled departure (Open-Meteo, airport local time). Bad weather = snow, rain, or wind gusts of 50 km/h or more.",
                     "textStyle": {
                       "fontSize": "10pt",
-                      "color": "#C9D6D0"
+                      "color": "#9DAEC4"
                     }
                   }
                 ]

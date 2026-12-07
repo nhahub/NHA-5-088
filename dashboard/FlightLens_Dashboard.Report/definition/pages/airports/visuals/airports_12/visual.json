@@ -135,14 +135,14 @@
                           "min": {
                             "color": {
                               "Literal": {
-                                "Value": "'#F2B134'"
+                                "Value": "'#D9A54F'"
                               }
                             }
                           },
                           "max": {
                             "color": {
                               "Literal": {
-                                "Value": "'#4FC3A1'"
+                                "Value": "'#5DBE9E'"
                               }
                             }
                           },

@@ -14,7 +14,7 @@ A small web API (FastAPI) on top of the project. It covers processes 8.0 and 9.0
 
 1. Install the packages of the repo: `pip install -r requirements.txt`
 2. Run `ml/notebooks/02_model.ipynb` once (it writes the model to `ML_OUTPUT_DIR`), or copy `delay_model.txt` and `model_meta.json` there.
-3. For `/ask` only: get a free key from Google AI Studio (`aistudio.google.com` > Get API key) and put it in `.env` as `LLM_API_KEY=...`. The key stays in `.env` and is never committed. `LLM_MODEL` sets the model name (default `gemini-2.5-flash`).
+3. For `/ask` only: get a free key from Google AI Studio (`aistudio.google.com` > Get API key) and put it in `.env` as `LLM_API_KEY=...`. The key stays in `.env` and is never committed. `LLM_MODEL` sets the model name (default `gemini-flash-lite-latest`: it always points to the current fast model and answers in about a second).
 4. From the top of the repo:
 
 ```
@@ -65,7 +65,7 @@ Safety, in three layers:
 2. The SQL must be a single `SELECT` (or `WITH ... SELECT`). Anything with `;` in the middle or a word such as `insert`, `update`, `delete`, `drop`, `alter`, `create`, `grant`, `truncate` is refused with **error 400**, before it reaches the database.
 3. The query runs as `powerbi_reader` in a read-only session with a 15-second limit. That login can read the views and nothing else, so even a query on a table is refused by PostgreSQL.
 
-Errors: no `LLM_API_KEY` or PostgreSQL not running gives **error 503**; a problem with the language model service gives **error 502**.
+Errors: no `LLM_API_KEY` or PostgreSQL not running gives **error 503**; a problem with the language model service gives **error 502**, and no answer within 60 seconds gives **error 504**.
 
 ## Tests
 

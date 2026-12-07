@@ -1,46 +1,46 @@
 {
   "name": "FlightLens",
   "dataColors": [
-    "#2EC4B6",
-    "#B9A3F0",
-    "#E4777F",
-    "#8FE3D1",
-    "#0E6B6B",
-    "#F2B134",
-    "#C94F5A",
-    "#F3F4F6"
+    "#5FA8D3",
+    "#9D8DD3",
+    "#D46F7E",
+    "#5DBE9E",
+    "#3E6E96",
+    "#D9A54F",
+    "#B85A68",
+    "#E3E9F2"
   ],
-  "foreground": "#F3F4F6",
-  "foregroundNeutralSecondary": "#C9D6D0",
-  "background": "#101614",
-  "backgroundLight": "#18201D",
-  "tableAccent": "#2EC4B6",
-  "good": "#2EC4B6",
-  "neutral": "#F2B134",
-  "bad": "#C94F5A",
-  "maximum": "#F2B134",
-  "center": "#33433D",
-  "minimum": "#101614",
+  "foreground": "#E3E9F2",
+  "foregroundNeutralSecondary": "#9DAEC4",
+  "background": "#0D1626",
+  "backgroundLight": "#15223A",
+  "tableAccent": "#5FA8D3",
+  "good": "#5FA8D3",
+  "neutral": "#D9A54F",
+  "bad": "#B85A68",
+  "maximum": "#D9A54F",
+  "center": "#2B3D5C",
+  "minimum": "#0D1626",
   "textClasses": {
     "title": {
       "fontFace": "Segoe UI Semibold",
       "fontSize": 14,
-      "color": "#F3F4F6"
+      "color": "#E3E9F2"
     },
     "header": {
       "fontFace": "Segoe UI Semibold",
       "fontSize": 12,
-      "color": "#F3F4F6"
+      "color": "#E3E9F2"
     },
     "label": {
       "fontFace": "Segoe UI",
       "fontSize": 10,
-      "color": "#F3F4F6"
+      "color": "#E3E9F2"
     },
     "callout": {
       "fontFace": "Segoe UI Semibold",
       "fontSize": 24,
-      "color": "#F3F4F6"
+      "color": "#E3E9F2"
     }
   },
   "visualStyles": {
@@ -51,7 +51,7 @@
             "show": true,
             "color": {
               "solid": {
-                "color": "#101614"
+                "color": "#0D1626"
               }
             },
             "transparency": 0
@@ -62,7 +62,7 @@
             "show": true,
             "color": {
               "solid": {
-                "color": "#33433D"
+                "color": "#2B3D5C"
               }
             },
             "radius": 6
@@ -75,7 +75,7 @@
             "fontSize": 14,
             "fontColor": {
               "solid": {
-                "color": "#F3F4F6"
+                "color": "#E3E9F2"
               }
             }
           }
@@ -108,7 +108,7 @@
           {
             "color": {
               "solid": {
-                "color": "#101614"
+                "color": "#0D1626"
               }
             },
             "transparency": 0
@@ -124,7 +124,7 @@
             "fontSize": 24,
             "color": {
               "solid": {
-                "color": "#F3F4F6"
+                "color": "#E3E9F2"
               }
             }
           }
@@ -135,7 +135,7 @@
             "fontSize": 10,
             "color": {
               "solid": {
-                "color": "#C9D6D0"
+                "color": "#9DAEC4"
               }
             }
           }
@@ -145,7 +145,7 @@
             "show": true,
             "color": {
               "solid": {
-                "color": "#18201D"
+                "color": "#15223A"
               }
             }
           }

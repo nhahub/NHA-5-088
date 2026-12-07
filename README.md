@@ -29,7 +29,7 @@ Capstone project for the **Digital Egypt Pioneers Initiative (DEPI), Round 5**, 
 | 4. System Analysis & Design | [System Analysis & Design](docs/04_analysis_design/FlightLens_System_Analysis_Design.pdf), [Data Flow Diagram](docs/04_analysis_design/FlightLens_DFD_Level1.svg), [Activity Diagram](docs/04_analysis_design/FlightLens_Activity_Diagram.svg) |
 | 5. Implementation | The source code in this repository (see [Repository Structure](#repository-structure)) |
 | 6. Testing | [Test Plan](docs/06_testing/FlightLens_Test_Plan.pdf) |
-| 7. Final Presentation | [Presentation](docs/07_final_presentation/FlightLens_Presentation.pptx), [Infographic](docs/07_final_presentation/FlightLens_Infographic.png) |
+| 7. Final Presentation | [Presentation](docs/07_final_presentation/FlightLens_Presentation.pdf), [Infographic](docs/07_final_presentation/FlightLens_Infographic.png) |
 
 Technical documentation:
 
@@ -106,6 +106,7 @@ Every page has the same filters for date range, carrier, airport and state. More
 | [`lookups/`](lookups/) | The lookup files used by the Gold layer (airlines, airports, coordinates, states and airport time zones) | Nepal Adel Ali |
 | [`ml/`](ml/) | Delay model notebooks: data check, baselines, LightGBM and MLflow | Omar Emad Hamdy |
 | [`assistant/`](assistant/) | FastAPI web API with `/predict` and `/ask` | Abdelrahman Mahmoud Mohamed |
+| [`ops_center/`](ops_center/) | FlightLens Ops Center, the live demo page: map replay of a December day, network dashboard, delay predictions and Ask FlightLens | Nepal Adel Ali |
 | [`orchestration/`](orchestration/) | Airflow in Docker; it runs the DAGs from `ingestion/dags/` | Abdelrahman Mahmoud Mohamed |
 | [`.github/`](.github/) | GitHub Actions checks on every pull request | Abdelrahman Mahmoud Mohamed |
 | [`tools/hadoop/`](tools/hadoop/) | `winutils.exe` and `hadoop.dll` so Spark can write files on Windows | Nepal Adel Ali |

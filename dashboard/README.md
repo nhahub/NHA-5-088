@@ -28,7 +28,7 @@ Every page has the same frame: page navigation on the left, filters for date ran
 * `FlightLens_Dashboard.pbip` — open this file in Power BI Desktop
 * `FlightLens_Dashboard.SemanticModel/` — the data model in TMDL: tables, relationship and measures
 * `FlightLens_Dashboard.Report/` — the eight report pages
-* `flightlens_theme.json` — colors and fonts: Ink & Jade dark palette (background `#101614`, jade `#4FC3A1`, amber `#F2B134`, rose `#E4777F`, ivory `#EFE9DA`), Segoe UI
+* `flightlens_theme.json` — colors and fonts: dark navy palette like the Ops Center (background `#0D1626`, blue `#5FA8D3`, amber `#D9A54F`, rose `#D46F7E`, text `#E3E9F2`), Segoe UI
 
 The report is saved as a Power BI Project (PBIP), so every page and measure is a text file that Git can compare.
 

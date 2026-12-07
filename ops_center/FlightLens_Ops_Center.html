@@ -1,0 +1,1695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding:0}body{margin:0;font-family:system-ui,sans-serif}img{max-width:100%}</style>
+</head>
+<body>
+<title>FlightLens Ops Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an airline operations console. Launcher with a flying airliner; Start plays a fly-in, then the console boots:
+   top bar (search, alerts), left rail (views), panels that open detail drawers on click. Single dark theme by design. */
+:root {
+  --bg: #050c1c;
+  --panel: #0a1730;
+  --panel-2: #08132a;
+  --line: #1d3a6a;
+  --fg: #e8f0fa;
+  --muted: #a3b8d2;
+  --accent: #38bdff;
+  --accent-soft: rgba(56,189,255, .14);
+  --good: #38bdff;
+  --warn: #ffb02e;
+  --bad: #ff4d6d;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; overflow-x: hidden; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- launcher ---------- */
+#launcher { min-height: 100%; display: grid; grid-template-columns: minmax(220px, 300px) 1fr; position: relative; }
+/* the sky fills the whole start screen and the menu sits on top of it */
+#launcher > .sky { position: absolute; inset: 0; }
+#launcher > .menu { position: relative; z-index: 4; }
+.menu { background: transparent; border-right: 0;
+  padding-block: 32px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: 20px;
+  display: flex; flex-direction: column; gap: 14px; z-index: 2; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 26px; letter-spacing: .04em; color: #fff; text-shadow: 0 1px 6px rgba(10, 40, 80, .35); }
+.menu .tag, .menu .foot { color: #fff; text-shadow: 0 1px 4px rgba(10, 40, 80, .4); }
+.menu .brand span { color: #0b3b66; text-shadow: none; }
+.brand span { color: var(--accent); }
+.tag { color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 18px; }
+.menu button { text-align: left; background: transparent; border: 1px solid rgba(255, 255, 255, .75); color: #fff; text-shadow: 0 1px 3px rgba(10, 40, 80, .7), 0 0 10px rgba(10, 40, 80, .45);
+  padding: 14px 16px; font-family: var(--display); font-size: 17px; font-weight: 600; letter-spacing: .03em; cursor: pointer;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  transition: border-color .15s, background .15s, transform .15s; }
+/* transparent buttons: only a thin white frame over the sky */
+.menu button:hover, .menu button.primary { border-color: #fff; background: rgba(255, 255, 255, .12); }
+.menu button:hover { transform: translateX(4px); }
+.menu button small { display: block; font-family: var(--body); font-weight: 400; font-size: 12px; color: rgba(255, 255, 255, .92); letter-spacing: 0; margin-top: 2px; }
+.menu .exit { margin-top: auto; }
+.menu .foot { color: #2f4d64; font-size: 11px; line-height: 1.5; }
+.sky { position: relative; overflow: hidden; min-height: 420px;
+  /* a real calm sky photo (sky_calm.jpg, Pexels) that drifts very slowly */
+  background: #1f8fd0; }
+.sky::before { content: ""; position: absolute; inset: -2% -6% -2% -2%; background: url(sky_calm.jpg) center 75% / cover no-repeat;
+  animation: skydrift 60s ease-in-out infinite alternate; will-change: transform; }
+@keyframes skydrift { from { transform: translateX(0); } to { transform: translateX(-4%); } }
+/* sharp clouds: a few round puffs with clear edges, not a soft blur */
+.cloud { position: absolute;
+  background:
+    radial-gradient(26% 50% at 52% 42%, #fff 96%, rgba(255,255,255,0) 100%),
+    radial-gradient(22% 40% at 30% 56%, #fff 96%, rgba(255,255,255,0) 100%),
+    radial-gradient(20% 36% at 72% 58%, #fff 96%, rgba(255,255,255,0) 100%),
+    radial-gradient(16% 28% at 14% 68%, #fff 96%, rgba(255,255,255,0) 100%),
+    radial-gradient(15% 26% at 86% 70%, #fff 96%, rgba(255,255,255,0) 100%),
+    radial-gradient(46% 20% at 50% 76%, #e4f0fb 96%, rgba(228,240,251,0) 100%);
+  animation: drift linear infinite; will-change: transform; }
+@keyframes drift { from { transform: translateX(15vw); } to { transform: translateX(-110vw); } }
+.plane { position: absolute; left: 48%; top: 55%; width: min(1100px, 68%); transform: translate(-50%, -50%); z-index: 2;
+  animation: bob 7s cubic-bezier(.37,0,.63,1) infinite; }
+/* standing still: a gentle rise and fall, a little more than the first version */
+@keyframes bob { 0%, 100% { transform: translate(-50%, -50%) rotate(0deg); } 50% { transform: translate(-50%, -53.4%) rotate(.9deg); } }
+.sky-caption { position: absolute; left: max(330px, 24%); bottom: 22px; z-index: 5; right: 24px; display: flex; gap: 22px; flex-wrap: wrap; color: #f2f8ff; text-shadow: 0 1px 4px rgba(10, 40, 80, .55);
+  text-shadow: 0 1px 8px rgba(0, 30, 70, .6); }
+.sky-caption div { font-family: var(--display); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.sky-caption b { display: block; font-size: 28px; letter-spacing: 0; }
+
+/* Start: the menu slides away, the plane climbs toward the camera, clouds rush past, then a flash into the console */
+#launcher.takeoff .menu { transform: translateX(-110%); opacity: 0; transition: transform .7s cubic-bezier(.6,0,.4,1), opacity .7s; }
+#launcher.takeoff .sky-caption { opacity: 0; transition: opacity .4s; }
+#launcher.takeoff .plane { animation: fly 2.2s cubic-bezier(.3,.15,.6,1) forwards; }
+@keyframes fly {
+  from { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  to { transform: translate(170%, -150%) scale(2.4) rotate(-7deg); }
+}
+#launcher.takeoff .cloud { animation-duration: 3s !important; }
+.flash { position: fixed; inset: 0; pointer-events: none; z-index: 30; opacity: 0;
+  background: radial-gradient(circle at 60% 40%, rgba(255,255,255,.95), rgba(47,149,214,.5) 40%, var(--bg) 75%); }
+.flash.on { animation: flash 1.1s ease forwards; }
+@keyframes flash { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }
+.speedlines { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: repeating-linear-gradient(100deg, rgba(255,255,255,0) 0 38px, rgba(255,255,255,.22) 38px 40px); }
+/* the thin speed lines looked like broken pixels after the plane left, so they stay hidden */
+.speedlines { display: none; }
+@keyframes lines { 0% { opacity: 0; transform: translateX(0); } 50% { opacity: .7; } 100% { opacity: 0; transform: translateX(-60%); } }
+
+/* ---------- console ---------- */
+#console { min-height: 100%; display: grid; grid-template-columns: 76px 1fr; grid-template-rows: auto 1fr; }
+.rail { grid-row: 1 / span 2; background: #030914; border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding-block: 14px; padding-left: env(safe-area-inset-left, 0px); position: sticky; top: 0; height: 100vh; z-index: 6; }
+.rail button { width: 58px; padding: 9px 0 7px; background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; color: var(--muted);
+  font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: color .15s, background .15s; }
+.rail button:hover { color: var(--fg); background: rgba(255,255,255,.06); }
+.rail button svg { width: 22px; height: 22px; }
+.rail button[aria-current="page"] { color: var(--accent); border-color: var(--line); background: var(--accent-soft); }
+.rail .logo { font-family: var(--display); font-weight: 700; color: var(--accent); font-size: 15px; margin-bottom: 8px; }
+.rail .home { margin-top: auto; }
+.topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-block: 10px; padding-left: 22px; padding-right: max(18px, env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--line); background: rgba(4, 10, 23, .92); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; backdrop-filter: blur(6px); }
+.topbar .title { font-family: var(--display); font-weight: 700; font-size: 16px; letter-spacing: .05em; margin-right: auto; }
+.topbar .title span { color: var(--accent); }
+.search { position: relative; }
+.search input { width: 240px; max-width: 60vw; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 8px 32px; font: inherit; }
+.search svg { position: absolute; left: 10px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--muted); }
+.suggest { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; z-index: 8; }
+.suggest button { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; cursor: pointer; }
+.suggest button:hover, .suggest button.active { background: var(--accent-soft); }
+.suggest small { color: var(--muted); }
+.iconbtn { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; width: 38px; height: 36px; display: grid; place-items: center; cursor: pointer; }
+.iconbtn:hover { border-color: var(--accent); }
+.iconbtn svg { width: 18px; height: 18px; }
+.badge { position: absolute; top: -6px; right: -6px; background: var(--bad); color: #fff; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 5px; }
+.clock { color: var(--muted); font-size: 12px; }
+main { min-width: 0; padding-block: 18px 40px; padding-left: 22px; padding-right: max(18px, env(safe-area-inset-right, 0px)); }
+.head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.head h1 { font-family: var(--display); font-weight: 700; font-size: 26px; margin: 0; letter-spacing: .02em; text-wrap: balance; }
+.head p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; background: none; }
+.chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); }
+button.chip { cursor: pointer; }
+button.chip:hover { border-color: var(--accent); color: var(--fg); }
+.grid { display: grid; gap: 14px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 14px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; text-align: left; cursor: pointer; transition: border-color .15s, transform .15s; }
+.kpi:hover { border-color: var(--accent); transform: translateY(-2px); }
+.kpi .label { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.kpi .value { font-family: var(--display); font-size: 30px; font-weight: 600; margin-top: 4px; }
+.kpi .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); margin-bottom: 14px; }
+.cols-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin-bottom: 14px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; position: relative; }
+.panel h2 { font-family: var(--display); font-size: 15px; font-weight: 600; margin: 0 0 2px; letter-spacing: .03em; }
+.panel .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+.panel.pulse { animation: pulse 1.2s ease; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(47,149,214,.7); border-color: var(--accent); } 100% { box-shadow: 0 0 0 14px rgba(47,149,214,0); } }
+.chart { position: relative; height: 240px; }
+.chart.tall { height: 300px; }
+.chart canvas { cursor: pointer; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid rgba(41, 70, 122, .7); white-space: nowrap; }
+tbody tr.pick { cursor: pointer; }
+tbody tr.pick:hover, tbody tr.sel { background: var(--accent-soft); }
+.bar { height: 6px; border-radius: 3px; background: var(--line); width: 90px; display: inline-block; vertical-align: middle; margin-right: 8px; }
+.bar b { display: block; height: 100%; border-radius: 3px; }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.pill.ok { background: rgba(47,149,214, .15); color: var(--good); }
+.pill.late { background: rgba(239, 93, 108, .15); color: var(--bad); }
+.pill.cxl { background: rgba(242, 177, 52, .15); color: var(--warn); }
+.gauges { display: flex; gap: 14px; flex-wrap: wrap; justify-content: space-around; }
+.gauge { text-align: center; }
+.gauge svg { width: 120px; height: 120px; }
+.gauge .g-label { color: var(--muted); font-size: 12px; margin-top: 4px; max-width: 140px; }
+select { background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+.why { display: grid; gap: 8px; }
+.why .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; background: var(--panel-2); border-radius: 8px; border-left: 3px solid var(--line); }
+.why .row.hot { border-left-color: var(--bad); }
+.why .row.warm { border-left-color: var(--warn); }
+.why .row span:first-child { color: var(--muted); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.note { color: var(--muted); font-size: 12px; line-height: 1.6; max-width: 90ch; }
+.loading { padding: 40px; color: var(--muted); }
+
+/* real footage from the reference video: the launcher loop and the Start fly-past */
+.sky video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(20,70,120,.28), rgba(20,70,120,0) 22%); pointer-events: none; }
+.sky-caption { z-index: 5; }
+#warp { position: fixed; inset: 0; z-index: 25; background: #000; }
+#warp video { width: 100%; height: 100%; object-fit: cover; }
+#warp.fade { animation: warpfade .7s ease forwards; }
+@keyframes warpfade { to { opacity: 0; } }
+.rail { overflow-y: auto; }
+.rail button { padding: 7px 0 5px; font-size: 9.5px; }
+.rail button svg { width: 20px; height: 20px; }
+.heat { display: grid; grid-template-columns: 44px repeat(24, minmax(14px, 1fr)); gap: 2px; font-size: 10px; min-width: 520px; }
+.heat .cell { aspect-ratio: 1.3; border-radius: 2px; cursor: pointer; border: 1px solid transparent; }
+.heat .cell:hover, .heat .cell.sel { border-color: #e8f0fa; }
+.heat .lab { color: var(--muted); display: flex; align-items: center; }
+.heat .hlab { color: var(--muted); text-align: center; }
+.seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.seg button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: var(--accent-soft); }
+.ok-text { color: var(--good); } .bad-text { color: var(--bad); }
+
+/* boot: panels and cards rise in one after another */
+.boot .kpi, .boot .panel { animation: rise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes rise { from { opacity: .001; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* drawer */
+.scrim { position: fixed; inset: 0; background: rgba(3, 8, 20, .55); z-index: 20; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: #081530; border-left: 1px solid var(--line); z-index: 21;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 18px) calc(env(safe-area-inset-bottom, 0px) + 18px);
+  padding-left: 20px; padding-right: max(20px, env(safe-area-inset-right, 0px)); overflow-y: auto; animation: slide .3s cubic-bezier(.2,.7,.2,1); }
+@keyframes slide { from { transform: translateX(100%); } to { transform: none; } }
+.drawer .close { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: max(14px, env(safe-area-inset-right, 0px)); }
+.drawer h3 { font-family: var(--display); font-size: 22px; margin: 0 40px 2px 0; }
+.drawer .sub { color: var(--muted); margin-bottom: 14px; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.stat .label { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.stat .value { font-family: var(--display); font-size: 22px; margin-top: 2px; }
+.drawer .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.btn { background: var(--accent-soft); border: 1px solid var(--accent); color: var(--fg); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 500; }
+.btn:hover { background: rgba(47,149,214,.25); }
+.alert { display: block; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+.alert:hover { border-color: var(--accent); }
+.alert b { display: block; margin-bottom: 2px; }
+.alert span { color: var(--muted); font-size: 12px; }
+.alert.bad { border-left-color: var(--bad); }
+
+/* exit: the screen folds into a line like an old monitor */
+#console.shutdown, #launcher.shutdown { animation: crt .7s ease-in forwards; transform-origin: center; }
+@keyframes crt { 0% { transform: scale(1, 1); filter: brightness(1); } 60% { transform: scale(1, .01); filter: brightness(2); } 100% { transform: scale(0, .01); filter: brightness(3); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud, .plane, .speedlines, .sky::before { animation: none !important; }
+  .boot .kpi, .boot .panel, .drawer { animation: none; }
+}
+@media (max-width: 760px) {
+  #launcher { grid-template-columns: 1fr; }
+  .sky { min-height: 300px; order: -1; }
+  #console { grid-template-columns: 1fr; }
+  .rail { grid-row: auto; position: sticky; top: env(safe-area-inset-top, 0px); height: auto; flex-direction: row; justify-content: space-around;
+    padding: 6px max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px)); }
+  .rail .logo, .rail .home { display: none; }
+  .topbar { top: 58px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .search input { width: 170px; }
+  .clock { display: none; }
+  main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+/* ================= Flight deck (v2): cockpit look, boot screen, live map, flip board, ticker ================= */
+#console::after { content: none; }
+/* neon: numbers, panels, active menu item and titles glow */
+.kpi .value, .stat .value { text-shadow: 0 0 6px currentColor, 0 0 18px rgba(56,189,255, .45); }
+.panel, .kpi, .stat, .flap { box-shadow: 0 0 0 1px rgba(56,189,255,.08), 0 0 22px rgba(56,189,255,.10), inset 0 0 26px rgba(56,189,255,.04); }
+.panel:hover, .kpi:hover { box-shadow: 0 0 0 1px rgba(56,189,255,.35), 0 0 26px rgba(56,189,255,.28); }
+.flap .ch { text-shadow: 0 0 6px currentColor, 0 0 14px currentColor; }
+.rail button[aria-current="page"] { box-shadow: 0 0 14px rgba(56,189,255,.45); text-shadow: 0 0 8px currentColor; }
+.rail { box-shadow: 1px 0 0 rgba(56,189,255,.25), 4px 0 18px rgba(56,189,255,.10); }
+.topbar { box-shadow: 0 1px 0 rgba(56,189,255,.25), 0 4px 18px rgba(56,189,255,.08); }
+.topbar .title span, .panel h2 { text-shadow: 0 0 10px rgba(56,189,255,.55); }
+.tk-label { box-shadow: 0 0 16px rgba(255,176,46,.6); }
+.mapbox { box-shadow: inset 0 0 40px rgba(56,189,255,.12), 0 0 0 1px rgba(56,189,255,.25), 0 0 26px rgba(56,189,255,.15); }
+main { padding-bottom: 64px; }
+
+/* boot screen after the take-off clip */
+#bootscr { position: fixed; inset: 0; z-index: 26; background: radial-gradient(circle at 50% 40%, #0c1d3d, #030914 70%); display: grid; place-items: center; padding: 24px; }
+#bootscr pre { font-family: var(--mono); color: var(--accent); font-size: clamp(13px, 1.5vw, 18px); line-height: 1.75; margin: 0;
+  text-shadow: 0 0 8px rgba(47,149,214, .55); min-width: min(760px, 92vw); white-space: pre-wrap; }
+#bootscr pre .ok { color: var(--accent); } #bootscr pre .dim { color: var(--muted); } #bootscr pre .go { color: var(--fg); font-weight: 700; letter-spacing: .2em; }
+#bootscr .cur { display: inline-block; width: .6em; height: 1.1em; background: var(--accent); vertical-align: -2px; animation: blink .8s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#bootscr.fade { animation: warpfade .6s ease forwards; }
+
+/* alert ticker along the bottom of the console */
+.ticker { position: fixed; left: 76px; right: 0; bottom: 0; height: 32px; background: #030914; border-top: 1px solid var(--line);
+  display: flex; align-items: center; z-index: 7; font-family: var(--mono); font-size: 12.5px; }
+.tk-label { background: var(--warn); color: #ffffff; font-weight: 700; padding: 0 12px; height: 100%; display: grid; place-items: center; letter-spacing: .12em; flex: none; }
+.tk-viewport { overflow: hidden; flex: 1; white-space: nowrap; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.tk-track { display: inline-block; padding-left: 100%; animation: tk var(--tk-dur, 45s) linear infinite; }
+.tk-track span { margin-right: 56px; color: var(--fg); }
+.tk-track b { color: var(--warn); font-weight: 500; } .tk-track b.red { color: var(--bad); } .tk-track b.grn { color: var(--accent); }
+@keyframes tk { to { transform: translateX(-100%); } }
+@media (max-width: 760px) { .ticker { left: 0; } }
+
+/* split-flap board */
+.flaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.flap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px 11px; }
+.flap .lab { font-size: 10px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
+.flap .chars { display: flex; gap: 3px; margin-top: 7px; perspective: 300px; }
+.flap .ch { width: 21px; height: 34px; border-radius: 3px; display: grid; place-items: center; position: relative;
+  background: linear-gradient(#0f2148 0 50%, #0b1a3a 50% 100%); color: var(--fc, var(--accent));
+  font-family: var(--mono); font-size: 22px; font-weight: 500; box-shadow: inset 0 -1px 0 #29467a, 0 1px 0 rgba(0,0,0,.4); }
+.flap .ch::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,.45); }
+.flap .ch.sp { background: none; box-shadow: none; width: 8px; }
+.flap .ch.flip { animation: flip .32s ease-in-out; }
+@keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(88deg); filter: brightness(1.8); } 100% { transform: rotateX(0); } }
+
+/* live map and replay */
+.deck { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 14px; }
+@media (max-width: 1150px) { .deck { grid-template-columns: 1fr; } }
+.mapbox { position: relative; width: 100%; aspect-ratio: 975 / 610; background: radial-gradient(120% 100% at 50% 40%, #071430, #02070f 75%); border-radius: 8px; overflow: hidden; }
+.mapbox svg, .mapbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mapbox canvas { cursor: crosshair; }
+#usmap .st { fill: #0a1938; stroke: none; }
+#usmap .bd { fill: none; stroke: #1a3768; stroke-width: .6; }
+#usmap .nt { fill: none; stroke: #38bdff; stroke-width: 1.2; filter: drop-shadow(0 0 3px rgba(56,189,255,.9)) drop-shadow(0 0 8px rgba(56,189,255,.5)); }
+.mapbox .grid-ov { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(rgba(47,149,214,.05) 1px, transparent 1px) 0 0 / 100% 10%, linear-gradient(90deg, rgba(47,149,214,.05) 1px, transparent 1px) 0 0 / 6.25% 100%; }
+.maptip { position: absolute; pointer-events: none; background: rgba(6, 15, 34, .97); border: 1px solid var(--accent); padding: 6px 9px; border-radius: 6px; font-size: 12px; z-index: 2; white-space: nowrap; }
+.maptip b { color: var(--accent); font-family: var(--mono); }
+.deck-ctl { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.deck-ctl input[type=range] { flex: 1; accent-color: var(--accent); min-width: 180px; }
+.deck-ctl .hrs { font-family: var(--mono); color: var(--muted); font-size: 11px; }
+.hourrow { display: flex; justify-content: space-between; gap: 10px; padding: 7px 8px; border-bottom: 1px solid rgba(41, 70, 122, .8); cursor: pointer; font-size: 13px; }
+.hourrow:hover { background: var(--accent-soft); }
+.hourrow b { font-family: var(--mono); }
+.wxrow { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-left: 3px solid var(--warn); background: var(--panel-2); border-radius: 6px; margin-bottom: 6px; font-size: 12.5px; }
+.wxrow.snow { border-left-color: #80ccff; }
+.side h2 + .hint { margin-bottom: 6px; }
+.dk-empty { color: var(--muted); font-size: 12px; padding: 6px 0; }
+.legend i.ln { border-radius: 2px; height: 3px; width: 16px; vertical-align: 3px; }
+
+/* ================= chat with the assistant ================= */
+.chat-fab { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: 46px; z-index: 12; display: flex; align-items: center; gap: 8px;
+  background: var(--accent); color: #ffffff; border: 0; border-radius: 999px; padding: 11px 18px 11px 14px; font-family: var(--display); font-weight: 700;
+  letter-spacing: .04em; cursor: pointer; box-shadow: 0 0 0 1px rgba(47,149,214,.4), 0 8px 26px rgba(47,149,214,.28); }
+.chat-fab svg { width: 20px; height: 20px; }
+.chat-fab:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.chat { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: 46px; z-index: 22; width: min(430px, calc(100vw - 32px)); height: min(640px, calc(100vh - 90px));
+  background: #bedcf3; border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 18px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(47,149,214,.08); animation: chatin .22s ease; }
+/* the chat stays light, so every word inside it is dark navy */
+.chat { --fg: #0a1a33; --muted: #23405f; --panel-2: #e3f0fb; --line: #8fbde2; --accent: #0b5fa5; --accent-soft: rgba(11,95,165,.14); color: var(--fg); }
+.chat b[style] { filter: brightness(.7) saturate(1.3); }
+.chat .chat-sugg button { color: var(--fg); font-weight: 500; background: rgba(255,255,255,.35); }
+.chat-form input::placeholder { color: #4a6682; }
+@keyframes chatin { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+.chat-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: #a7ceeb; }
+.chat-head b { font-family: var(--display); letter-spacing: .04em; }
+.chat-head .st { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-left: auto; }
+.chat-head .st i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.chat-head .st.on i { background: var(--good); box-shadow: 0 0 8px var(--good); }
+.chat-head .st.off i { background: var(--bad); }
+.chat-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; line-height: 1.5; font-size: 13.5px; }
+.msg.me { align-self: flex-end; background: var(--accent-soft); border: 1px solid rgba(47,149,214,.35); }
+.msg.bot { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--line); }
+.msg.bot .big { font-family: var(--mono); font-size: 22px; font-weight: 600; }
+.msg.bot table { font-size: 12px; margin-top: 6px; }
+.msg.bot td, .msg.bot th { padding: 4px 6px; }
+.msg.bot details { margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+.msg.bot details code { display: block; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); color: var(--fg); margin-top: 4px; }
+.msg.bot .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.msg.bot .acts button { background: none; border: 1px solid var(--line); color: var(--accent); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.msg.bot .acts button:hover { border-color: var(--accent); }
+.msg.typing { color: var(--muted); }
+.msg.typing span { animation: blink 1s steps(1) infinite; }
+.chat-sugg { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 14px 10px; }
+.chat-sugg button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 11.5px; cursor: pointer; text-align: left; }
+.chat-sugg button:hover { color: var(--fg); border-color: var(--accent); }
+.chat-form { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: #a7ceeb; }
+.chat-form input { flex: 1; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; }
+.chat-form input:focus { outline: none; border-color: var(--accent); }
+.chat-form button { background: var(--accent); color: #ffffff; border: 0; border-radius: 10px; padding: 0 14px; font-weight: 700; cursor: pointer; }
+@media (max-width: 760px) { .chat-fab { bottom: 42px; } .chat { bottom: 38px; height: calc(100vh - 120px); } }
+
+</style>
+
+<div class="flash" id="flash"></div>
+
+<!-- ================= LAUNCHER ================= -->
+<section id="launcher">
+  <nav class="menu" aria-label="Main menu">
+    <div class="brand">Flight<span>Lens</span></div>
+    <div class="tag">Delay operations center</div>
+    <button class="primary" data-go="deck">Start<small>Replay a day of US flights on the live map</small></button>
+    <button data-go="overview">Network dashboard<small>Six months of US flights at a glance</small></button>
+    <button data-go="predictions">Delay predictions<small>Risk for every December flight</small></button>
+    <button data-go="model">Model insights<small>How good the model is and why</small></button>
+    <button class="exit" data-go="exit">Exit<small>Close the console</small></button>
+    <div class="foot">BTS On-Time data, July to December 2025, with hourly weather per airport.</div>
+  </nav>
+  <div class="sky" aria-hidden="true">
+    <img class="plane" src="plane_united_cut.webp" alt="">
+    <div class="speedlines"></div>
+    <div class="sky-caption" id="sky-caption"></div>
+  </div>
+</section>
+
+<div id="bootscr" hidden aria-live="polite"><pre id="bootlog"></pre></div>
+
+<!-- ================= CONSOLE ================= -->
+<section id="console" hidden>
+  <nav class="rail" aria-label="Views">
+    <div class="logo">FL</div>
+    <button data-view="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-5"/></svg>Deck</button>
+    <button data-view="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</button>
+    <button data-view="airports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Airports</button>
+    <button data-view="carriers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 20V9l4-3 4 3v11M13 20V5l4-2 4 2v15M3 20h18"/></svg>Airlines</button>
+    <button data-view="causes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg>Causes</button>
+    <button data-view="routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 17c6-1 4-9 10-10"/></svg>Routes</button>
+    <button data-view="time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Time</button>
+    <button data-view="weather"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17a5 5 0 110-10 6 6 0 0111 2 4 4 0 01-1 8z"/><path d="M8 20l-1 2M12 20l-1 2M16 20l-1 2"/></svg>Weather</button>
+    <button data-view="health"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Health</button>
+    <button data-view="predictions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 16l20-9-9 15-2-7z"/></svg>Predict</button>
+    <button data-view="model"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Model</button>
+    <button class="home" data-view="start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Menu</button>
+  </nav>
+  <header class="topbar">
+    <div class="title">Flight<span>Lens</span> Ops Center</div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="search" type="search" placeholder="Find an airport or airline" autocomplete="off" aria-label="Find an airport or airline">
+      <div class="suggest" id="suggest" hidden></div>
+    </div>
+    <button class="iconbtn" id="bell" aria-label="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 004 0"/></svg><span class="badge" id="badge">5</span></button>
+    <span class="clock" id="clock">Data through 31 Dec 2025</span>
+  </header>
+  <main id="view"><div class="loading">Loading flight data...</div></main>
+  <div class="ticker" role="marquee" aria-label="Alerts"><span class="tk-label">ALERTS</span><div class="tk-viewport"><div class="tk-track" id="tk-track"></div></div></div>
+  <button class="chat-fab" id="chat-fab" aria-label="Ask FlightLens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Ask FlightLens</button>
+  <section class="chat" id="chat" hidden aria-label="Ask FlightLens"><div class="chat-head"><b>Ask FlightLens</b><span class="st" id="chat-st"><i></i> checking</span><button class="iconbtn" id="chat-close" aria-label="Close the chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="chat-log" id="chat-log" aria-live="polite"></div><div class="chat-sugg" id="chat-sugg"></div><form class="chat-form" id="chat-form"><input id="chat-in" placeholder="Ask about a flight, a day or the data" autocomplete="off" aria-label="Message"><button>Send</button></form></section>
+</section>
+
+<section id="exit" hidden style="min-height:100%;display:grid;place-items:center;text-align:center;padding:24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px))">
+  <div>
+    <div style="font-family:var(--display);font-size:30px;font-weight:700">Flight<span style="color:var(--accent)">Lens</span></div>
+    <p style="color:var(--muted)">Console closed. Safe travels.</p>
+    <button id="reopen" class="chip">Open the menu again</button>
+  </div>
+</section>
+
+<div id="drawer-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="data.js"></script>
+<script>
+const C = { fg: "#e8f0fa", muted: "#a3b8d2", line: "#1d3a6a", accent: "#38bdff", good: "#38bdff", warn: "#ffb02e", bad: "#ff4d6d", violet: "#b18cff" };
+const REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (window.Chart) {
+  Chart.defaults.color = C.muted;
+  Chart.defaults.borderColor = C.line;
+  Chart.defaults.font.family = '"IBM Plex Sans", "Segoe UI", system-ui, sans-serif';
+  Chart.defaults.plugins.legend.labels.boxWidth = 10;
+  Chart.defaults.maintainAspectRatio = false;
+  if (REDUCED) Chart.defaults.animation = false;
+}
+const VIEWS = ["deck", "overview", "airports", "carriers", "causes", "routes", "time", "weather", "health", "predictions", "model"];
+
+const fmt = n => n == null ? "\u2013" : Number(n).toLocaleString("en-US");
+const pct = (n, d = 1) => n == null ? "\u2013" : (Number(n) * 100).toFixed(d) + "%";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hh = h => String(h).padStart(2, "0") + ":00";
+const riskColor = p => p >= .6 ? C.bad : p >= .4 ? C.warn : p >= .25 ? "#e3c45a" : C.good;
+const delayColor = d => d >= 30 ? C.bad : d >= 24 ? C.warn : d >= 18 ? "#e3c45a" : C.good;
+const dayLabel = dt => new Date(dt + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const FEATURE_NAMES = {
+  prev_leg_dep_delay_min: "Delay of the plane's previous flight", prev_leg_delay_minus_turn: "Previous delay minus turn time",
+  origin_today_late_share: "Late departures at the airport today", origin_today_avg_dep_delay: "Average departure delay at the airport today",
+  origin_today_departed: "Departures so far today", dest_arrivals_6h_late_share: "Late arrivals at destination, last 6 h",
+  dest_arrivals_6h_avg_delay: "Arrival delay at destination, last 6 h", dest_arrivals_6h_flights: "Arrivals at destination, last 6 h",
+  carrier_departures_6h_late_share: "Airline's late departures, last 6 h", carrier_departures_6h_avg_delay: "Airline's departure delay, last 6 h",
+  carrier_departures_6h_flights: "Airline's departures, last 6 h", prev2_leg_dep_delay_min: "Delay two flights back",
+  route_delay_rate_before: "Route late share, earlier days", carrier_delay_rate_before: "Airline late share, earlier days",
+  origin_hour_delay_rate_before: "Airport-hour late share, earlier days", dep_hour: "Departure hour", arr_hour: "Arrival hour",
+  tail_leg_of_day: "Plane's flight number of the day", tail_prev_turn_min: "Scheduled turn time", origin_hour_departures: "Departures in the same hour",
+  dest_hour_arrivals: "Arrivals in the same hour", carrier_code: "Airline", origin_code: "Departure airport", dest_code: "Arrival airport",
+  dep_wind_gust_kmh: "Wind gusts at departure", arr_wind_gust_kmh: "Wind gusts at arrival", dep_precipitation_mm: "Rain at departure",
+  arr_precipitation_mm: "Rain at arrival", dep_temperature_c: "Temperature at departure", arr_temperature_c: "Temperature at arrival",
+  distance_miles: "Distance", sched_elapsed_min: "Scheduled flying time", day_of_week: "Day of the week", prev_leg_cancelled: "Previous flight cancelled"
+};
+const WEATHER_TEXT = {
+  "Snow": "Any snowfall in the departure hour.", "Heavy rain": "2.5 mm of rain or more in the departure hour.",
+  "Rain": "More than 0.1 mm of rain in the departure hour.", "Strong wind": "Wind gusts of 50 km/h or more, no rain or snow.", "Dry": "None of the above."
+};
+let DATA = null, charts = [], state = { day: null, flight: null }, booted = false, current = null;
+
+function killCharts() { charts.forEach(c => c.destroy()); charts = []; stopDeck(); }
+function chart(id, cfg) { const el = document.getElementById(id); if (!el || !window.Chart) return null; const c = new Chart(el, cfg); charts.push(c); return c; }
+function show(screen) { for (const id of ["launcher", "console", "exit"]) document.getElementById(id).hidden = id !== screen; }
+function setHash(h) { if (location.hash !== "#" + h) history.pushState(null, "", "#" + h); }
+
+/* ---------- navigation with the Start animation ---------- */
+function go(view, push = true) {
+  closeDrawer();
+  if (view === "exit") return exitConsole(push);
+  if (view === "start" || !view) { show("launcher"); resetLauncher(); current = "start"; if (push) setHash("start"); return; }
+  if (push) setHash(view);
+  const fromLauncher = !document.getElementById("launcher").hidden;
+  if (fromLauncher && !REDUCED) return takeoff(view);
+  openView(view, !booted);
+}
+function takeoff(view) {
+  // the menu slides away, then the console opens (no second plane video)
+  const l = document.getElementById("launcher");
+  l.classList.add("takeoff");
+  const flash = document.getElementById("flash");
+  // wait until the plane has flown out of the picture, then the flash and the console
+  setTimeout(() => flash.classList.add("on"), 2250);
+  setTimeout(() => { openView(view, true); bootSequence(() => {}); }, 2650);
+  setTimeout(() => flash.classList.remove("on"), 3400);
+}
+function resetLauncher() { const l = document.getElementById("launcher"); l.classList.remove("takeoff", "shutdown"); }
+function openView(view, boot) {
+  show("console");
+  document.getElementById("console").classList.remove("shutdown");
+  document.querySelectorAll(".rail button[data-view]").forEach(b => { if (b.dataset.view === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  current = view;
+  render(view, boot);
+  booted = true;
+  window.scrollTo(0, 0);
+}
+function exitConsole(push) {
+  const visible = ["launcher", "console"].map(id => document.getElementById(id)).find(el => !el.hidden);
+  const done = () => { show("exit"); current = "exit"; if (push) setHash("exit"); };
+  if (!visible || REDUCED) return done();
+  visible.classList.add("shutdown");
+  setTimeout(() => { visible.classList.remove("shutdown"); done(); }, 700);
+}
+window.addEventListener("popstate", () => { const h = (location.hash || "#start").slice(1); go(VIEWS.includes(h) || h === "exit" ? h : "start", false); });
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(b.dataset.go)));
+document.querySelectorAll(".rail [data-view]").forEach(b => b.addEventListener("click", () => go(b.dataset.view)));
+document.getElementById("reopen").addEventListener("click", () => go("start"));
+
+function render(view, boot) {
+  killCharts();
+  const main = document.getElementById("view");
+  main.classList.toggle("boot", !!boot);
+  if (!DATA) { main.innerHTML = '<div class="loading">Loading flight data...</div>'; return; }
+  const renderers = { deck: renderDeck, overview: renderOverview, airports: renderAirports, carriers: renderCarriers, causes: renderCauses, routes: renderRoutes,
+    time: renderTime, weather: renderWeatherPage, health: renderHealth, predictions: renderPredictions, model: renderModel };
+  (renderers[view] || renderOverview)(main);
+  if (view !== "deck") setTicker(defaultTicker());
+  main.querySelectorAll(".kpi, .panel").forEach((el, i) => el.style.setProperty("--i", i));
+  if (boot) countUp(main);
+}
+function countUp(root) {
+  if (REDUCED) return;
+  root.querySelectorAll("[data-count]").forEach(el => {
+    const target = parseFloat(el.dataset.count), dec = +(el.dataset.dec || 0), suffix = el.dataset.suffix || "", t0 = performance.now(), dur = 1100;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), v = target * (1 - Math.pow(1 - k, 3));
+      el.textContent = (dec ? v.toFixed(dec) : Math.round(v).toLocaleString("en-US")) + suffix; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+function focusPanel(id) {
+  const el = document.getElementById(id); if (!el) return;
+  el.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "center" });
+  el.classList.remove("pulse"); void el.offsetWidth; el.classList.add("pulse");
+}
+const count = (v, dec = 0, suffix = "") => `<span data-count="${v}" data-dec="${dec}" data-suffix="${suffix}">${dec ? Number(v).toFixed(dec) : fmt(v)}${suffix}</span>`;
+
+/* ---------- drawer ---------- */
+function openDrawer(html) {
+  const root = document.getElementById("drawer-root");
+  root.innerHTML = `<div class="scrim" id="scrim"></div><aside class="drawer" role="dialog" aria-modal="true">
+    <button class="iconbtn close" id="drawer-close" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${html}</aside>`;
+  document.getElementById("scrim").onclick = closeDrawer;
+  document.getElementById("drawer-close").onclick = closeDrawer;
+  document.getElementById("drawer-close").focus();
+}
+function closeDrawer() {
+  const root = document.getElementById("drawer-root");
+  if (!root.innerHTML) return;
+  charts = charts.filter(c => { if (c.canvas.closest(".drawer")) { c.destroy(); return false; } return true; });
+  root.innerHTML = "";
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDrawer(); hideSuggest(); } });
+
+function openAirport(code) {
+  const a = DATA.airports.find(x => x.code === code); if (!a) return;
+  const rank = [...DATA.airports].filter(x => x.flights >= 3000).sort((p, q) => q.delay_pct - p.delay_pct).findIndex(x => x.code === code) + 1;
+  const days = DATA.airport_day.filter(x => x.airport === code);
+  openDrawer(`<h3>${esc(a.code)} &middot; ${esc(a.city)}</h3><div class="sub">${esc(a.name)}, ${esc(a.state)}</div>
+    <div class="stats">
+      <div class="stat"><div class="label">Departures</div><div class="value num">${fmt(a.flights)}</div></div>
+      <div class="stat"><div class="label">Delayed 15+ min</div><div class="value num" style="color:${delayColor(a.delay_pct)}">${a.delay_pct}%</div></div>
+      <div class="stat"><div class="label">Delay rank</div><div class="value num">${rank > 0 ? "#" + rank : "\u2013"}</div></div>
+      <div class="stat"><div class="label">Network average</div><div class="value num">${DATA.kpi.delay_pct}%</div></div>
+    </div>
+    <div class="panel"><h2>Predicted risk in December</h2><p class="hint">Average risk of its departures each day${days.length ? "" : " (fewer than 20 departures a day)"}.</p><div class="chart"><canvas id="d-chart"></canvas></div></div>
+    <p class="note" style="margin-top:12px">Delay rank counts airports with at least 3,000 departures, worst first.</p>
+    <div class="actions">${days.length ? '<button class="btn" id="d-worst">Open its riskiest day</button>' : ""}<button class="btn" id="d-map">Show on the map</button></div>`);
+  if (days.length) {
+    chart("d-chart", { type: "line", data: { labels: days.map(d => d.date.slice(8)), datasets: [{ data: days.map(d => d.risk * 100), borderColor: C.accent, backgroundColor: "rgba(56,189,255,.15)", fill: true, tension: .3, pointRadius: 2 }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+    document.getElementById("d-worst").onclick = () => { state.day = days.reduce((p, q) => q.risk > p.risk ? q : p).date; state.flight = null; go("predictions"); };
+  }
+  document.getElementById("d-map").onclick = () => { closeDrawer(); if (current !== "overview") go("overview"); setTimeout(() => focusPanel("p-map"), current === "overview" ? 0 : 300); };
+}
+function openCarrier(code) {
+  const c = DATA.carriers.find(x => x.code === code); if (!c) return;
+  const days = DATA.carrier_day.filter(x => x.carrier === code);
+  const rank = [...DATA.carriers].sort((p, q) => q.on_time_pct - p.on_time_pct).findIndex(x => x.code === code) + 1;
+  openDrawer(`<h3>${esc(c.name)}</h3><div class="sub">Airline code ${esc(c.code)}</div>
+    <div class="stats">
+      <div class="stat"><div class="label">Flights</div><div class="value num">${fmt(c.flights)}</div></div>
+      <div class="stat"><div class="label">On time</div><div class="value num" style="color:${c.on_time_pct >= 80 ? C.good : C.warn}">${c.on_time_pct}%</div></div>
+      <div class="stat"><div class="label">Cancelled</div><div class="value num">${c.cancel_pct}%</div></div>
+      <div class="stat"><div class="label">On-time rank</div><div class="value num">#${rank} of ${DATA.carriers.length}</div></div>
+    </div>
+    <div class="panel"><h2>Predicted risk in December</h2><p class="hint">Average risk of its flights each day.</p><div class="chart"><canvas id="d-chart"></canvas></div></div>
+    <div class="actions"><button class="btn" id="d-worst">Open its riskiest day</button></div>`);
+  chart("d-chart", { type: "bar", data: { labels: days.map(d => d.date.slice(8)), datasets: [{ data: days.map(d => d.risk * 100), backgroundColor: days.map(d => riskColor(d.risk)) }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  document.getElementById("d-worst").onclick = () => { state.day = days.reduce((p, q) => q.risk > p.risk ? q : p).date; state.flight = null; go("predictions"); };
+}
+function openMonth(ym) {
+  const m = DATA.monthly.find(x => x.year_month === ym); if (!m) return;
+  const name = new Date(ym + "-15T12:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const avg = DATA.monthly.reduce((s, x) => s + x.delay_pct, 0) / DATA.monthly.length;
+  openDrawer(`<h3>${name}</h3><div class="sub">${m.delay_pct > avg ? "Worse" : "Better"} than the six-month average of ${avg.toFixed(1)}% delayed</div>
+    <div class="stats">
+      <div class="stat"><div class="label">Flights</div><div class="value num">${fmt(m.flights)}</div></div>
+      <div class="stat"><div class="label">Delayed 15+ min</div><div class="value num" style="color:${delayColor(m.delay_pct)}">${m.delay_pct}%</div></div>
+      <div class="stat"><div class="label">Cancelled</div><div class="value num">${m.cancel_pct}%</div></div>
+      <div class="stat"><div class="label">Flights per day</div><div class="value num">${fmt(Math.round(m.flights / new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate()))}</div></div>
+    </div>
+    ${ym === "2025-12" ? '<div class="actions"><button class="btn" id="d-pred">Open December predictions</button></div>' : '<p class="note">Predictions are shown for December, the month the model was tested on.</p>'}`);
+  const b = document.getElementById("d-pred"); if (b) b.onclick = () => go("predictions");
+}
+function openWeather(cat) {
+  const w = DATA.weather.find(x => x.category === cat); if (!w) return;
+  const dry = DATA.weather.find(x => x.category === "Dry");
+  openDrawer(`<h3>${esc(w.category)}</h3><div class="sub">${esc(WEATHER_TEXT[w.category] || "")} Weather at the departure airport in the scheduled departure hour.</div>
+    <div class="stats">
+      <div class="stat"><div class="label">Flights</div><div class="value num">${fmt(w.flights)}</div></div>
+      <div class="stat"><div class="label">Share of all flights</div><div class="value num">${(100 * w.flights / DATA.kpi.flights).toFixed(1)}%</div></div>
+      <div class="stat"><div class="label">Delayed</div><div class="value num" style="color:${delayColor(w.delay_pct)}">${w.delay_pct}%</div></div>
+      <div class="stat"><div class="label">Cancelled</div><div class="value num">${w.cancel_pct}%</div></div>
+    </div>
+    <p class="note">${w.category === "Dry" ? "The baseline: most flights leave in dry weather." : `Compared with dry weather: ${(w.delay_pct / dry.delay_pct).toFixed(1)} times the delay rate and ${(w.cancel_pct / dry.cancel_pct).toFixed(1)} times the cancellation rate.`}</p>`);
+}
+function alerts() {
+  const worst = [...DATA.days].sort((a, b) => b.avg_risk - a.avg_risk).slice(0, 3);
+  const snow = DATA.weather.find(x => x.category === "Snow");
+  const ap = [...DATA.airports].filter(x => x.flights >= 3000).sort((a, b) => b.delay_pct - a.delay_pct)[0];
+  return [
+    ...worst.map(d => ({ cls: "bad", title: `High delay risk on ${dayLabel(d.date)}`, text: `${fmt(d.high_risk)} of ${fmt(d.flights)} flights flagged; ${pct(d.actual_delay_pct)} were really delayed.`, act: () => { state.day = d.date; state.flight = null; go("predictions"); } })),
+    { cls: "", title: `Snow cancels ${snow.cancel_pct}% of departures`, text: `${fmt(snow.flights)} flights left in snow; ${snow.delay_pct}% were delayed.`, act: () => openWeather("Snow") },
+    { cls: "", title: `${ap.code} has the highest delay rate`, text: `${ap.delay_pct}% of ${fmt(ap.flights)} departures from ${ap.city} were delayed.`, act: () => openAirport(ap.code) }
+  ];
+}
+document.getElementById("bell").addEventListener("click", () => {
+  if (!DATA) return;
+  const list = alerts();
+  openDrawer(`<h3>Alerts</h3><div class="sub">What needs attention in the data.</div>${list.map((a, i) => `<button class="alert ${a.cls}" data-a="${i}"><b>${esc(a.title)}</b><span>${esc(a.text)}</span></button>`).join("")}`);
+  document.querySelectorAll(".alert").forEach(b => b.onclick = () => { const a = list[+b.dataset.a]; closeDrawer(); a.act(); });
+  document.getElementById("badge").hidden = true;
+});
+
+/* ---------- search ---------- */
+const searchBox = document.getElementById("search"), suggest = document.getElementById("suggest");
+let hits = [], active = 0;
+function hideSuggest() { suggest.hidden = true; }
+function pickHit(h) { hideSuggest(); searchBox.value = ""; searchBox.blur(); if (h.type === "airport") openAirport(h.code); else openCarrier(h.code); }
+searchBox.addEventListener("input", () => {
+  const q = searchBox.value.trim().toLowerCase();
+  if (!DATA || q.length < 2) return hideSuggest();
+  hits = [
+    ...DATA.airports.filter(a => a.code.toLowerCase().startsWith(q) || (a.city || "").toLowerCase().includes(q) || (a.name || "").toLowerCase().includes(q)).slice(0, 6).map(a => ({ type: "airport", code: a.code, label: `${a.code} \u00b7 ${a.city}`, note: "Airport" })),
+    ...DATA.carriers.filter(c => c.code.toLowerCase().startsWith(q) || c.name.toLowerCase().includes(q)).slice(0, 3).map(c => ({ type: "carrier", code: c.code, label: c.name, note: "Airline " + c.code }))
+  ];
+  active = 0;
+  suggest.innerHTML = hits.length ? hits.map((h, i) => `<button data-h="${i}" class="${i === 0 ? "active" : ""}"><span>${esc(h.label)}</span><small>${esc(h.note)}</small></button>`).join("") : '<button disabled><span>No match</span></button>';
+  suggest.hidden = false;
+  suggest.querySelectorAll("[data-h]").forEach(b => b.onclick = () => pickHit(hits[+b.dataset.h]));
+});
+searchBox.addEventListener("keydown", e => {
+  if (suggest.hidden || !hits.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length;
+    suggest.querySelectorAll("[data-h]").forEach((b, i) => b.classList.toggle("active", i === active)); }
+  if (e.key === "Enter") { e.preventDefault(); pickHit(hits[active]); }
+});
+document.addEventListener("click", e => { if (!e.target.closest(".search")) hideSuggest(); });
+
+/* ---------------- Dashboard ---------------- */
+function renderOverview(main) {
+  const k = DATA.kpi, c = DATA.causes;
+  const causeTotal = c.carrier + c.weather + c.nas + c.security + c.late_aircraft;
+  main.innerHTML = `
+  <div class="head"><div><h1>Network overview</h1><p>Every scheduled US domestic flight from July to December 2025. Click any chart, airport, airline or row for details.</p></div>
+  <button class="chip" id="checks"><i></i>All data checks passed &middot; updated ${esc(DATA.generated)}</button></div>
+  <div class="grid kpis">
+    <button class="kpi" data-focus="p-month"><div class="label">Flights</div><div class="value num">${count(k.flights)}</div><div class="sub">351 airports, 14 airlines</div></button>
+    <button class="kpi" data-focus="p-carriers"><div class="label">On time</div><div class="value num" style="color:var(--good)">${count(k.on_time_pct, 1, "%")}</div><div class="sub">of completed flights</div></button>
+    <button class="kpi" data-focus="p-hour"><div class="label">Delayed 15+ min</div><div class="value num" style="color:var(--warn)">${count(k.delay_pct, 1, "%")}</div><div class="sub">of completed flights</div></button>
+    <button class="kpi" data-focus="p-weather"><div class="label">Cancelled</div><div class="value num" style="color:var(--bad)">${count(k.cancel_pct, 1, "%")}</div><div class="sub">of all flights</div></button>
+    <button class="kpi" data-focus="p-causes"><div class="label">Avg arrival delay</div><div class="value num">${count(k.avg_arr_delay, 1)}<span style="font-size:16px;color:var(--muted)"> min</span></div><div class="sub">early arrivals count as negative</div></button>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-month"><h2>Flights and delays by month</h2><p class="hint">Bars: flights. Line: delay %. Click a month.</p><div class="chart"><canvas id="c-month"></canvas></div></div>
+    <div class="panel" id="p-hour"><h2>Delays build up through the day</h2><p class="hint">Delay % by scheduled departure hour.</p><div class="chart"><canvas id="c-hour"></canvas></div></div>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-map"><h2>Airports</h2><p class="hint">Each dot is an airport, placed by longitude and latitude. Size: departures. Color: delay %. Click a dot.</p><div class="chart tall"><canvas id="c-map"></canvas></div>
+      <div class="legend"><span><i style="background:${C.good}"></i>under 18%</span><span><i style="background:#e3c45a"></i>18&ndash;24%</span><span><i style="background:${C.warn}"></i>24&ndash;30%</span><span><i style="background:${C.bad}"></i>30% and over</span></div></div>
+    <div class="panel" id="p-causes"><h2>Why late flights were late</h2><p class="hint">Share of ${fmt(Math.round(causeTotal))} delay minutes by cause. Click a legend entry to hide it.</p><div class="chart tall"><canvas id="c-causes"></canvas></div></div>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-carriers"><h2>Airlines</h2><p class="hint">On-time % of completed flights. Click an airline.</p><div class="chart tall"><canvas id="c-carriers"></canvas></div></div>
+    <div class="panel" id="p-weather"><h2>Weather at departure</h2><p class="hint">Weather in the airport's departure hour. Click a row.</p>
+      <div class="table-wrap"><table><thead><tr><th>Weather</th><th>Flights</th><th>Delayed</th><th>Cancelled</th></tr></thead><tbody>
+      ${DATA.weather.map(w => `<tr class="pick" tabindex="0" data-w="${esc(w.category)}"><td>${esc(w.category)}</td><td class="num">${fmt(w.flights)}</td>
+        <td class="num"><span class="bar"><b style="width:${Math.min(100, w.delay_pct * 1.4)}%;background:${delayColor(w.delay_pct)}"></b></span>${w.delay_pct}%</td>
+        <td class="num">${w.cancel_pct}%</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="note" style="margin-top:12px">Snow triples the cancellation rate of rain and nearly ten times that of dry weather.</p></div>
+  </div>`;
+  main.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => focusPanel(b.dataset.focus));
+  main.querySelectorAll("[data-w]").forEach(r => { r.onclick = () => openWeather(r.dataset.w); r.onkeydown = e => { if (e.key === "Enter") openWeather(r.dataset.w); }; });
+  document.getElementById("checks").onclick = () => openDrawer(`<h3>Data checks</h3><div class="sub">Run on every load of the Gold layer.</div>
+    <div class="stats"><div class="stat"><div class="label">Flights loaded</div><div class="value num">${fmt(k.flights)}</div></div>
+    <div class="stat"><div class="label">Failed checks</div><div class="value num" style="color:var(--good)">0</div></div>
+    <div class="stat"><div class="label">Rows quarantined</div><div class="value num">6</div></div>
+    <div class="stat"><div class="label">Weather hours</div><div class="value num">1,550,016</div></div></div>
+    <p class="note">Rows that break a data-quality rule (for example a flight that flew but has no arrival result) are held back in Silver and never reach the dashboard.</p>`);
+  chart("c-month", { data: { labels: DATA.monthly.map(m => m.year_month), datasets: [
+    { type: "bar", label: "Flights", data: DATA.monthly.map(m => m.flights), backgroundColor: "rgba(56,189,255,.35)", borderColor: C.accent, borderWidth: 1, yAxisID: "y" },
+    { type: "line", label: "Delay %", data: DATA.monthly.map(m => m.delay_pct), borderColor: C.warn, backgroundColor: C.warn, tension: .3, yAxisID: "y1" }] },
+    options: { onClick: (e, els) => { if (els.length) openMonth(DATA.monthly[els[0].index].year_month); },
+      scales: { y: { ticks: { callback: v => (v / 1000) + "k" } }, y1: { position: "right", grid: { display: false }, ticks: { callback: v => v + "%" } } } } });
+  chart("c-hour", { type: "line", data: { labels: DATA.hourly.map(h => hh(h.hour)), datasets: [{ label: "Delay %", data: DATA.hourly.map(h => h.delay_pct),
+    borderColor: C.accent, backgroundColor: "rgba(56,189,255,.15)", fill: true, tension: .35, pointRadius: 0, pointHoverRadius: 5 }] },
+    options: { interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw}% delayed, ${fmt(DATA.hourly[ctx.dataIndex].flights)} flights` } } },
+      scales: { y: { ticks: { callback: v => v + "%" } }, x: { ticks: { maxTicksLimit: 12 } } } } });
+  const ap = DATA.airports.filter(a => a.lat != null && a.lon > -130 && a.lon < -60 && a.lat > 18 && a.lat < 50);
+  chart("c-map", { type: "bubble", data: { datasets: [{ data: ap.map(a => ({ x: a.lon, y: a.lat, r: Math.max(2, Math.sqrt(a.flights) / 22), a })),
+    backgroundColor: ap.map(a => delayColor(a.delay_pct) + "b3"), borderColor: ap.map(a => delayColor(a.delay_pct)), borderWidth: 1, hoverBorderWidth: 3, hoverBorderColor: "#ffffff" }] },
+    options: { onClick: (e, els) => { if (els.length) openAirport(ap[els[0].index].code); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => { const a = ctx.raw.a; return `${a.code} ${a.city}: ${fmt(a.flights)} flights, ${a.delay_pct}% delayed`; } } } },
+      scales: { x: { min: -125, max: -66, display: false }, y: { min: 24, max: 50, display: false } } } });
+  chart("c-causes", { type: "doughnut", data: { labels: ["Late aircraft", "Carrier", "Air system (NAS)", "Weather", "Security"],
+    datasets: [{ data: [c.late_aircraft, c.carrier, c.nas, c.weather, c.security], backgroundColor: [C.warn, C.accent, C.violet, "#5fa8ff", C.bad], borderColor: "#0a1730", borderWidth: 2, hoverOffset: 10 }] },
+    options: { cutout: "62%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: ctx => `${ctx.label}: ${(100 * ctx.raw / causeTotal).toFixed(1)}%` } } } } });
+  const cs = [...DATA.carriers].sort((a, b) => b.on_time_pct - a.on_time_pct);
+  chart("c-carriers", { type: "bar", data: { labels: cs.map(x => x.code), datasets: [{ label: "On time %", data: cs.map(x => x.on_time_pct),
+    backgroundColor: cs.map(x => x.on_time_pct >= 80 ? C.good : x.on_time_pct >= 75 ? "#e3c45a" : C.warn) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openCarrier(cs[els[0].index].code); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => cs[i[0].dataIndex].name, label: ctx => ctx.raw + "% on time" } } },
+      scales: { x: { min: 60, max: 90, ticks: { callback: v => v + "%" } } } } });
+}
+
+/* ---------------- Predictions ---------------- */
+function gauge(value, label, color) {
+  const r = 46, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value));
+  return `<div class="gauge"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(label)} ${pct(v, 0)}">
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${C.line}" stroke-width="10"/>
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c * v} ${c}" transform="rotate(-90 60 60)">
+      ${REDUCED ? "" : `<animate attributeName="stroke-dasharray" from="0 ${c}" to="${c * v} ${c}" dur="1s" fill="freeze"/>`}</circle>
+    <text x="60" y="66" text-anchor="middle" fill="${C.fg}" font-family="IBM Plex Mono, monospace" font-size="22">${(v * 100).toFixed(0)}%</text></svg>
+    <div class="g-label">${esc(label)}</div></div>`;
+}
+function outcome(a) { return a === "Delayed" ? '<span class="pill late">Delayed</span>' : a === "Cancelled" ? '<span class="pill cxl">Cancelled</span>' : a === "Diverted" ? '<span class="pill cxl">Diverted</span>' : '<span class="pill ok">On time</span>'; }
+function renderPredictions(main) {
+  const days = DATA.days;
+  const worstDay = days.reduce((a, b) => (b.avg_risk > a.avg_risk ? b : a)).date;
+  if (!state.day) state.day = worstDay;
+  const d = days.find(x => x.date === state.day);
+  const flights = DATA.top_flights.filter(f => f.date === state.day);
+  const apDay = DATA.airport_day.filter(a => a.date === state.day).sort((a, b) => b.risk - a.risk).slice(0, 12);
+  const crDay = DATA.carrier_day.filter(a => a.date === state.day).sort((a, b) => b.risk - a.risk);
+  const i = days.findIndex(x => x.date === state.day);
+  main.innerHTML = `
+  <div class="head"><div><h1>Delay predictions</h1><p>Each flight scored 2 hours before its scheduled departure, using only what was known then. Pick a December day; the outcome column shows what really happened.</p></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="iconbtn" id="prev-day" aria-label="Previous day" ${i === 0 ? "disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <label class="chip" for="day" style="padding:2px 4px 2px 12px">Day <select id="day">${days.map(x => `<option value="${x.date}" ${x.date === state.day ? "selected" : ""}>${dayLabel(x.date)}${x.date === worstDay ? " \u00b7 highest risk" : ""}</option>`).join("")}</select></label>
+      <button class="iconbtn" id="next-day" aria-label="Next day" ${i === days.length - 1 ? "disabled" : ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div></div>
+  <div class="grid kpis">
+    <button class="kpi" data-focus="p-days"><div class="label">Flights that day</div><div class="value num">${count(d.flights)}</div><div class="sub">${dayLabel(d.date)}</div></button>
+    <button class="kpi" data-focus="p-top"><div class="label">Flagged as likely late</div><div class="value num" style="color:var(--warn)">${count(d.high_risk)}</div><div class="sub">risk &ge; ${pct(DATA.model.threshold, 0)}</div></button>
+    <button class="kpi" data-focus="p-gauges"><div class="label">Actually delayed</div><div class="value num" style="color:var(--bad)">${count(d.actual_delay_pct * 100, 1, "%")}</div><div class="sub">of completed flights</div></button>
+    <button class="kpi" data-focus="p-air"><div class="label">Cancelled</div><div class="value num">${count(d.cancelled)}</div><div class="sub">not scored as late</div></button>
+  </div>
+  <div class="grid cols-3">
+    <div class="panel" id="p-gauges"><h2>Risk that day</h2><p class="hint">Average predicted risk, share flagged, share really delayed.</p>
+      <div class="gauges">${gauge(d.avg_risk, "Average delay risk", riskColor(d.avg_risk))}${gauge(d.high_risk / d.flights, "Flights flagged", C.warn)}${gauge(d.actual_delay_pct, "Really delayed", C.bad)}</div></div>
+    <div class="panel" id="p-days" style="grid-column: span 2"><h2>December, day by day</h2><p class="hint">Average predicted risk (line) against the share really delayed (bars). Click a day to open it.</p><div class="chart"><canvas id="c-days"></canvas></div></div>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-top"><h2>Riskiest flights</h2><p class="hint">The 25 flights with the highest predicted risk. Click one to see why.</p>
+      <div class="table-wrap"><table><thead><tr><th>Flight</th><th>Departs</th><th>Risk</th><th>Weather</th><th>Outcome</th></tr></thead><tbody>
+      ${flights.map((f, n) => `<tr class="pick${(state.flight ?? 0) === n ? " sel" : ""}" data-i="${n}" tabindex="0"><td><b>${esc(f.carrier)}</b> ${esc(f.origin)} &rarr; ${esc(f.dest)}</td><td class="num">${hh(f.dep_hour)}</td>
+        <td class="num"><span class="bar"><b style="width:${f.p * 100}%;background:${riskColor(f.p)}"></b></span>${pct(Math.min(f.p, .99), 0)}</td><td>${esc(f.dep_weather)}</td><td>${outcome(f.actual)}</td></tr>`).join("")}
+      </tbody></table></div></div>
+    <div class="panel"><h2 id="why-title">Why this flight</h2><p class="hint" id="why-hint">Pick a flight on the left.</p><div class="why" id="why"></div>
+      <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="why-origin">Departure airport</button><button class="btn" id="why-dest">Arrival airport</button><button class="btn" id="why-carrier">Airline</button></div></div>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-air"><h2>Airports with the highest risk</h2><p class="hint">Average predicted risk of departures that day (20+ departures). Click an airport.</p><div class="chart tall"><canvas id="c-ap"></canvas></div></div>
+    <div class="panel"><h2>Airlines that day</h2><p class="hint">Average predicted risk per airline. Click an airline.</p><div class="chart tall"><canvas id="c-cr"></canvas></div></div>
+  </div>`;
+  const reload = () => { state.flight = null; killCharts(); render("predictions", false); };
+  document.getElementById("day").addEventListener("change", e => { state.day = e.target.value; reload(); });
+  document.getElementById("prev-day").onclick = () => { if (i > 0) { state.day = days[i - 1].date; reload(); } };
+  document.getElementById("next-day").onclick = () => { if (i < days.length - 1) { state.day = days[i + 1].date; reload(); } };
+  main.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => focusPanel(b.dataset.focus));
+  main.querySelectorAll("tr.pick").forEach(tr => {
+    const pick = () => { state.flight = +tr.dataset.i; main.querySelectorAll("tr.pick").forEach(x => x.classList.toggle("sel", x === tr)); showWhy(flights[state.flight]); };
+    tr.addEventListener("click", pick); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+  });
+  showWhy(flights[state.flight ?? 0]);
+  document.getElementById("why-origin").onclick = () => openAirport(flights[state.flight ?? 0].origin);
+  document.getElementById("why-dest").onclick = () => openAirport(flights[state.flight ?? 0].dest);
+  document.getElementById("why-carrier").onclick = () => openCarrier(flights[state.flight ?? 0].carrier);
+  chart("c-days", { data: { labels: days.map(x => x.date.slice(8)), datasets: [
+    { type: "bar", label: "Really delayed", data: days.map(x => x.actual_delay_pct * 100), backgroundColor: days.map(x => x.date === state.day ? C.bad : "rgba(239,93,108,.35)") },
+    { type: "line", label: "Predicted risk", data: days.map(x => x.avg_risk * 100), borderColor: C.accent, backgroundColor: C.accent, tension: .3, pointRadius: 2 }] },
+    options: { onClick: (e, els) => { if (els.length) { state.day = days[els[0].index].date; reload(); } },
+      plugins: { tooltip: { callbacks: { title: it => dayLabel(days[it[0].dataIndex].date), label: ctx => `${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%` } } },
+      scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  chart("c-ap", { type: "bar", data: { labels: apDay.map(a => a.airport), datasets: [{ data: apDay.map(a => a.risk * 100), backgroundColor: apDay.map(a => riskColor(a.risk)) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openAirport(apDay[els[0].index].airport); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw.toFixed(1)}% average risk, ${apDay[ctx.dataIndex].flights} departures` } } }, scales: { x: { ticks: { callback: v => v + "%" } } } } });
+  chart("c-cr", { type: "bar", data: { labels: crDay.map(a => a.carrier), datasets: [{ data: crDay.map(a => a.risk * 100), backgroundColor: crDay.map(a => riskColor(a.risk)) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openCarrier(crDay[els[0].index].carrier); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw.toFixed(1)}% average risk, ${fmt(crDay[ctx.dataIndex].flights)} flights` } } }, scales: { x: { ticks: { callback: v => v + "%" } } } } });
+}
+function showWhy(f) {
+  const box = document.getElementById("why"); if (!f || !box) return;
+  document.getElementById("why-title").textContent = `Why ${f.carrier} ${f.origin} \u2192 ${f.dest} at ${hh(f.dep_hour)}`;
+  document.getElementById("why-hint").innerHTML = `Predicted risk ${pct(Math.min(f.p, .99), 0)} &middot; outcome ${outcome(f.actual)}`;
+  const rows = [];
+  const add = (label, val, level) => rows.push(`<div class="row ${level || ""}"><span>${label}</span><b class="num">${val}</b></div>`);
+  if (f.prev_leg_dep_delay_min != null) add("Plane's previous flight left late by", Math.round(f.prev_leg_dep_delay_min) + " min", f.prev_leg_dep_delay_min >= 30 ? "hot" : f.prev_leg_dep_delay_min >= 10 ? "warm" : "");
+  else add("Plane's previous flight", "not known 2 h before");
+  if (f.tail_prev_turn_min != null) add("Scheduled time on the ground between flights", Math.round(f.tail_prev_turn_min) + " min", f.tail_prev_turn_min < 45 ? "warm" : "");
+  if (f.origin_today_late_share != null) add(`Late departures at ${esc(f.origin)} so far today`, pct(f.origin_today_late_share, 0), f.origin_today_late_share >= .3 ? "hot" : f.origin_today_late_share >= .15 ? "warm" : "");
+  if (f.dest_arrivals_6h_late_share != null) add(`Late arrivals at ${esc(f.dest)}, last 6 hours`, pct(f.dest_arrivals_6h_late_share, 0), f.dest_arrivals_6h_late_share >= .4 ? "hot" : f.dest_arrivals_6h_late_share >= .2 ? "warm" : "");
+  if (f.carrier_departures_6h_late_share != null) add(`${esc(f.carrier)} late departures, last 6 hours`, pct(f.carrier_departures_6h_late_share, 0), f.carrier_departures_6h_late_share >= .35 ? "hot" : f.carrier_departures_6h_late_share >= .2 ? "warm" : "");
+  if (f.route_delay_rate_before != null) add("This route was late on earlier days", pct(f.route_delay_rate_before, 0), f.route_delay_rate_before >= .3 ? "warm" : "");
+  add("Weather at departure / arrival", `${esc(f.dep_weather)} / ${esc(f.arr_weather || "\u2013")}`, f.dep_weather === "Snow" || f.arr_weather === "Snow" ? "hot" : f.dep_weather !== "Dry" || (f.arr_weather && f.arr_weather !== "Dry") ? "warm" : "");
+  if (f.tail_leg_of_day != null) add("Plane's flight of the day", "#" + Math.round(f.tail_leg_of_day), f.tail_leg_of_day >= 4 ? "warm" : "");
+  box.innerHTML = rows.join("");
+}
+
+/* ---------------- Model ---------------- */
+function renderModel(main) {
+  const m = DATA.model;
+  const imp = m.importance.slice(0, 10);
+  main.innerHTML = `
+  <div class="head"><div><h1>Model insights</h1><p>The final LightGBM model, trained on July to November (${fmt(m.train_rows)} flights) and tested on ${fmt(m.test_rows)} December flights it never saw. It predicts 2 hours before the scheduled departure; the ${pct(m.threshold, 1)} threshold was chosen on November to catch about 70% of late flights.</p></div>
+    <span class="chip"><i></i>Final model · the same one the API uses</span></div>
+  <div class="grid kpis">
+    <button class="kpi" data-focus="p-cal"><div class="label">ROC-AUC</div><div class="value num" style="color:var(--accent)">${count(m.roc_auc, 3)}</div><div class="sub">0.5 = guessing, 1 = perfect</div></button>
+    <button class="kpi" data-focus="p-cal"><div class="label">PR-AUC</div><div class="value num">${count(m.pr_auc, 3)}</div><div class="sub">guessing scores ${m.test_delayed_share.toFixed(2)}</div></button>
+    <button class="kpi" data-focus="p-conf"><div class="label">Recall</div><div class="value num">${count(m.recall * 100, 0, "%")}</div><div class="sub">late flights it catches</div></button>
+    <button class="kpi" data-focus="p-conf"><div class="label">Precision</div><div class="value num">${count(m.precision * 100, 0, "%")}</div><div class="sub">of its alerts were right</div></button>
+    <button class="kpi" data-focus="p-conf"><div class="label">F1</div><div class="value num">${count(m.f1, 3)}</div><div class="sub">at a ${pct(m.threshold, 0)} threshold</div></button>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-imp"><h2>What drives the prediction</h2><p class="hint">How much ROC-AUC drops when each input is shuffled (30,000 December flights). Click a bar.</p><div class="chart tall"><canvas id="c-imp"></canvas></div><p class="note" id="imp-note" style="margin-top:8px"></p></div>
+    <div class="panel" id="p-cal"><h2>Do the scores mean what they say?</h2><p class="hint">December flights in 10 equal groups by predicted risk: predicted against really delayed. On the diagonal = honest.</p><div class="chart tall"><canvas id="c-cal"></canvas></div></div>
+  </div>
+  <div class="grid cols-2">
+    <div class="panel" id="p-conf"><h2>December results</h2><p class="hint">Completed flights, at the ${pct(m.threshold, 0)} threshold.</p>
+      <div class="table-wrap"><table><thead><tr><th></th><th>Predicted late</th><th>Predicted on time</th></tr></thead><tbody>
+        <tr><td>Really late</td><td class="num" style="color:var(--good)">${fmt(m.tp)}</td><td class="num" style="color:var(--bad)">${fmt(m.fn)}</td></tr>
+        <tr><td>Really on time</td><td class="num" style="color:var(--warn)">${fmt(m.fp)}</td><td class="num">${fmt(m.tn)}</td></tr>
+      </tbody></table></div></div>
+    <div class="panel"><h2>How to read it</h2><p class="note">The strongest signals come from the same day: how late the plane's earlier flights left, and how the departure airport, the destination and the airline are doing in the hours before the cutoff. Late aircraft is also the largest cause of delay minutes in the data. The model never sees anything that happened after the 2-hour cutoff.</p>
+      <p class="note">The model was trained without reweighting, so its scores can be read as chances: the groups on the right sit close to the diagonal. A flight is flagged when its risk is ${pct(m.threshold, 1)} or more, which catches most late flights at the cost of some false alarms.</p></div>
+  </div>`;
+  main.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => focusPanel(b.dataset.focus));
+  const note = document.getElementById("imp-note");
+  const say = n => { const x = imp[n]; note.textContent = `${FEATURE_NAMES[x.feature] || x.feature}: shuffling it drops ROC-AUC by ${x.drop_in_auc.toFixed(4)}.`; };
+  say(0);
+  chart("c-imp", { type: "bar", data: { labels: imp.map(x => FEATURE_NAMES[x.feature] || x.feature), datasets: [{ data: imp.map(x => x.drop_in_auc), backgroundColor: imp.map((x, n) => n === 0 ? C.warn : C.accent) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) say(els[0].index); }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => "AUC drop " + ctx.raw.toFixed(4) } } } } });
+  chart("c-cal", { type: "scatter", data: { datasets: [
+    { label: "Groups", data: m.calibration.map(b => ({ x: b.pred * 100, y: b.actual * 100 })), backgroundColor: C.warn, pointRadius: 5, pointHoverRadius: 8 },
+    { type: "line", label: "Perfect", data: [{ x: 0, y: 0 }, { x: 100, y: 100 }], borderColor: C.muted, borderDash: [4, 4], pointRadius: 0 }] },
+    options: { plugins: { tooltip: { callbacks: { label: ctx => ctx.datasetIndex ? "" : `predicted ${ctx.raw.x.toFixed(0)}%, really ${ctx.raw.y.toFixed(0)}%` } } },
+      scales: { x: { min: 0, max: 100, title: { display: true, text: "Predicted risk %" } }, y: { min: 0, max: 100, title: { display: true, text: "Really delayed %" } } } } });
+}
+
+/* ---------------- shared bits for the dashboard pages ---------------- */
+const CAUSES = [["late_aircraft", "Late aircraft", C.warn], ["carrier", "Carrier", C.accent], ["nas", "Air system (NAS)", C.violet], ["weather", "Weather", "#5fa8ff"], ["security", "Security", C.bad]];
+function pageHead(title, text, right = "") { return `<div class="head"><div><h1>${title}</h1><p>${text}</p></div>${right}</div>`; }
+function kpi(label, valueHtml, sub, focus, color) {
+  return `<button class="kpi" ${focus ? `data-focus="${focus}"` : ""}><div class="label">${label}</div><div class="value num" ${color ? `style="color:${color}"` : ""}>${valueHtml}</div><div class="sub">${sub}</div></button>`;
+}
+function wireFocus(main) { main.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => focusPanel(b.dataset.focus)); }
+function panel(id, title, hint, body, extra = "") { return `<div class="panel" id="${id}" ${extra}><h2>${title}</h2><p class="hint">${hint}</p>${body}</div>`; }
+const canvas = (id, tall) => `<div class="chart${tall ? " tall" : ""}"><canvas id="${id}"></canvas></div>`;
+
+/* ---------------- Airports ---------------- */
+function renderAirports(main) {
+  const P = DATA.pages, A = DATA.airports;
+  const busiest = [...A].sort((a, b) => b.flights - a.flights)[0];
+  const big = A.filter(a => a.flights >= 1000);
+  const worst = [...big].sort((a, b) => b.delay_pct - a.delay_pct)[0], best = [...big].sort((a, b) => a.delay_pct - b.delay_pct)[0];
+  const codes = [...new Set(P.airport_daily.map(r => r.code))];
+  if (!state.ap || !codes.includes(state.ap)) state.ap = codes.includes("ORD") ? "ORD" : codes[0];
+  main.innerHTML = pageHead("Airports", "Where delays and cancellations happen. Click an airport anywhere for its details.") + `
+  <div class="grid kpis">${kpi("Airports", count(A.length), "with departures in the data", "p-map")}
+    ${kpi("Busiest", esc(busiest.code), `${fmt(busiest.flights)} departures, ${esc(busiest.city)}`, "p-map")}
+    ${kpi("Most delays", esc(worst.code), `${worst.delay_pct}% delayed, ${esc(worst.city)}`, "p-worst", C.bad)}
+    ${kpi("Fewest delays", esc(best.code), `${best.delay_pct}% delayed, ${esc(best.city)}`, "p-worst", C.good)}</div>
+  <div class="grid cols-2">${panel("p-map", "Airports by location", "Size: departures. Color: delay %. Click a dot.", canvas("c-map", 1) +
+      `<div class="legend"><span><i style="background:${C.good}"></i>under 18%</span><span><i style="background:#e3c45a"></i>18&ndash;24%</span><span><i style="background:${C.warn}"></i>24&ndash;30%</span><span><i style="background:${C.bad}"></i>30% and over</span></div>`)}
+    ${panel("p-worst", "10 worst airports by on-time %", "Airports with at least 1,000 departures. Click a bar.", canvas("c-worst", 1))}</div>
+  <div class="grid cols-2">${panel("p-daily", "Daily delay % for one airport", "July to December 2025, departures 15+ minutes late.",
+      `<label class="chip" for="ap-pick" style="padding:2px 4px 2px 12px;margin-bottom:10px">Airport <select id="ap-pick">${codes.map(c => `<option ${c === state.ap ? "selected" : ""}>${c}</option>`).join("")}</select></label>` + canvas("c-daily"))}
+    ${panel("p-cxl", "Cancellations by reason, top 10 airports", "Airports with the most cancellations. Click a bar.", canvas("c-cxl", 1))}</div>`;
+  wireFocus(main);
+  document.getElementById("ap-pick").onchange = e => { state.ap = e.target.value; render("airports", false); };
+  const ap = A.filter(a => a.lat != null && a.lon > -130 && a.lon < -60 && a.lat > 18 && a.lat < 50);
+  chart("c-map", { type: "bubble", data: { datasets: [{ data: ap.map(a => ({ x: a.lon, y: a.lat, r: Math.max(2, Math.sqrt(a.flights) / 22), a })),
+    backgroundColor: ap.map(a => delayColor(a.delay_pct) + "b3"), borderColor: ap.map(a => delayColor(a.delay_pct)), borderWidth: 1, hoverBorderWidth: 3, hoverBorderColor: "#ffffff" }] },
+    options: { onClick: (e, els) => { if (els.length) openAirport(ap[els[0].index].code); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => { const a = ctx.raw.a; return `${a.code} ${a.city}: ${fmt(a.flights)} flights, ${a.delay_pct}% delayed`; } } } },
+      scales: { x: { min: -125, max: -66, display: false }, y: { min: 24, max: 50, display: false } } } });
+  const w = P.airport_rank;
+  chart("c-worst", { type: "bar", data: { labels: w.map(x => `${x.code} ${x.city}`), datasets: [{ data: w.map(x => x.on_time_pct), backgroundColor: C.warn }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openAirport(w[els[0].index].code); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw}% on time, ${fmt(w[ctx.dataIndex].flights)} flights` } } },
+      scales: { x: { min: 50, max: 85, ticks: { callback: v => v + "%" } } } } });
+  const days = P.airport_daily.filter(r => r.code === state.ap);
+  chart("c-daily", { data: { labels: days.map(r => r.date.slice(5)), datasets: [
+    { type: "line", label: "Delay %", data: days.map(r => r.delay_pct), borderColor: C.accent, backgroundColor: "rgba(56,189,255,.15)", fill: true, tension: .25, pointRadius: 0, yAxisID: "y" },
+    { type: "bar", label: "Cancelled", data: days.map(r => r.cancelled), backgroundColor: "rgba(239,93,108,.6)", yAxisID: "y1" }] },
+    options: { interaction: { mode: "index", intersect: false }, scales: { y: { ticks: { callback: v => v + "%" } }, y1: { position: "right", grid: { display: false } }, x: { ticks: { maxTicksLimit: 12 } } } } });
+  const cx = P.airport_cancel_reasons, cxCodes = [...new Set(cx.map(r => r.code))].sort((a, b) => cx.filter(r => r.code === b).reduce((s, r) => s + r.n, 0) - cx.filter(r => r.code === a).reduce((s, r) => s + r.n, 0));
+  const reasons = [["Carrier", C.accent], ["Weather", "#5fa8ff"], ["National Air System", C.violet], ["Security", C.bad]];
+  chart("c-cxl", { type: "bar", data: { labels: cxCodes, datasets: reasons.map(([r, col]) => ({ label: r, data: cxCodes.map(c => (cx.find(x => x.code === c && x.reason === r) || { n: 0 }).n), backgroundColor: col })) },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openAirport(cxCodes[els[0].index]); }, scales: { x: { stacked: true }, y: { stacked: true } } } });
+}
+
+/* ---------------- Carriers ---------------- */
+function renderCarriers(main) {
+  const S = DATA.pages.carrier_score, M = DATA.pages.carrier_monthly;
+  const best = [...S].sort((a, b) => b.on_time_pct - a.on_time_pct)[0], worst = [...S].sort((a, b) => a.on_time_pct - b.on_time_pct)[0];
+  const months = [...new Set(M.map(r => r.year_month))];
+  if (!state.crs) state.crs = S.slice(0, 4).map(c => c.code);
+  main.innerHTML = pageHead("Airlines", "On-time and cancellation performance of the 14 airlines. Click an airline for details.") + `
+  <div class="grid kpis">${kpi("Airlines", count(S.length), "reporting to BTS", "p-score")}
+    ${kpi("Most flights", esc(S[0].code), `${fmt(S[0].flights)} flights`, "p-score")}
+    ${kpi("Best on time", esc(best.code), `${best.on_time_pct}% on time`, "p-ontime", C.good)}
+    ${kpi("Worst on time", esc(worst.code), `${worst.on_time_pct}% on time`, "p-ontime", C.bad)}</div>
+  <div class="grid cols-2">${panel("p-ontime", "On-time % by airline", "Completed flights. Click a bar.", canvas("c-ontime", 1))}
+    ${panel("p-cancel", "Cancellation % by airline", "All scheduled flights. Click a bar.", canvas("c-cancel", 1))}</div>
+  <div class="grid cols-2">${panel("p-trend", "Monthly on-time % per airline", "Pick the airlines to compare.",
+      `<div class="seg" id="cr-seg" style="margin-bottom:10px">${S.map(c => `<button data-c="${c.code}" aria-pressed="${state.crs.includes(c.code)}">${c.code}</button>`).join("")}</div>` + canvas("c-trend"))}
+    ${panel("p-score", "Airline scorecard", "Click a row.", `<div class="table-wrap"><table><thead><tr><th>Airline</th><th>Flights</th><th>On time</th><th>Cancelled</th><th>Avg delay</th><th>Routes</th></tr></thead><tbody>
+      ${S.map(c => `<tr class="pick" tabindex="0" data-c="${c.code}"><td><b>${esc(c.code)}</b> ${esc(c.name.replace(/ (Inc\.|Co\.|Corporation|Corp\.|LLC|Airways Corporation)$/, ""))}</td><td class="num">${fmt(c.flights)}</td>
+        <td class="num">${c.on_time_pct}%</td><td class="num">${c.cancel_pct}%</td><td class="num">${c.avg_delay} min</td><td class="num">${fmt(c.routes)}</td></tr>`).join("")}</tbody></table></div>`)}</div>`;
+  wireFocus(main);
+  main.querySelectorAll("tr[data-c]").forEach(r => { r.onclick = () => openCarrier(r.dataset.c); r.onkeydown = e => { if (e.key === "Enter") openCarrier(r.dataset.c); }; });
+  main.querySelectorAll("#cr-seg button").forEach(b => b.onclick = () => {
+    const c = b.dataset.c; state.crs = state.crs.includes(c) ? state.crs.filter(x => x !== c) : [...state.crs, c];
+    if (!state.crs.length) state.crs = [c];
+    render("carriers", false);
+  });
+  const on = [...S].sort((a, b) => b.on_time_pct - a.on_time_pct), cn = [...S].sort((a, b) => b.cancel_pct - a.cancel_pct);
+  chart("c-ontime", { type: "bar", data: { labels: on.map(c => c.code), datasets: [{ data: on.map(c => c.on_time_pct), backgroundColor: on.map(c => c.on_time_pct >= 80 ? C.good : c.on_time_pct >= 75 ? "#e3c45a" : C.warn) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openCarrier(on[els[0].index].code); }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => on[i[0].dataIndex].name } } }, scales: { x: { min: 60, max: 90, ticks: { callback: v => v + "%" } } } } });
+  chart("c-cancel", { type: "bar", data: { labels: cn.map(c => c.code), datasets: [{ data: cn.map(c => c.cancel_pct), backgroundColor: cn.map(c => c.cancel_pct >= 2 ? C.bad : c.cancel_pct >= 1.2 ? C.warn : C.good) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openCarrier(cn[els[0].index].code); }, plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => cn[i[0].dataIndex].name } } }, scales: { x: { ticks: { callback: v => v + "%" } } } } });
+  const palette = [C.accent, C.warn, C.violet, C.good, C.bad, "#5fa8ff", "#e3c45a", "#ff8fb1"];
+  chart("c-trend", { type: "line", data: { labels: months, datasets: state.crs.map((c, n) => ({ label: c, data: months.map(m => (M.find(r => r.code === c && r.year_month === m) || {}).on_time_pct ?? null), borderColor: palette[n % palette.length], backgroundColor: palette[n % palette.length], tension: .3 })) },
+    options: { scales: { y: { ticks: { callback: v => v + "%" } } } } });
+}
+
+/* ---------------- Delay causes ---------------- */
+function renderCauses(main) {
+  const P = DATA.pages, c = DATA.causes, total = CAUSES.reduce((s, [k]) => s + c[k], 0);
+  main.innerHTML = pageHead("Delay causes", "BTS records the minutes of each cause for flights that arrived 15 or more minutes late.") + `
+  <div class="grid kpis">${kpi("Delay minutes", count(Math.round(total)), "all causes, six months", "p-share")}
+    ${kpi("Late aircraft", count(100 * c.late_aircraft / total, 1, "%"), "the plane arrived late", "p-month", C.warn)}
+    ${kpi("Carrier", count(100 * c.carrier / total, 1, "%"), "crew, maintenance, cleaning", "p-carrier", C.accent)}
+    ${kpi("Air system", count(100 * c.nas / total, 1, "%"), "traffic control, airport, heavy traffic", "p-airport", C.violet)}</div>
+  <div class="grid cols-2">${panel("p-share", "Share of delay minutes by cause", "Click a legend entry to hide a cause.", canvas("c-share", 1))}
+    ${panel("p-month", "Delay minutes by cause and month", "Stacked minutes per month.", canvas("c-month2", 1))}</div>
+  <div class="grid cols-2">${panel("p-carrier", "Delay minutes by cause and airline", "Click an airline.", canvas("c-carrier2", 1))}
+    ${panel("p-airport", "Delay minutes by cause, top 10 airports", "Departure airports with the most delay minutes. Click one.", canvas("c-airport2", 1))}</div>`;
+  wireFocus(main);
+  const stack = (rows, label) => CAUSES.map(([k, name, col]) => ({ label: name, data: rows.map(r => r[k]), backgroundColor: col }));
+  chart("c-share", { type: "doughnut", data: { labels: CAUSES.map(x => x[1]), datasets: [{ data: CAUSES.map(x => c[x[0]]), backgroundColor: CAUSES.map(x => x[2]), borderColor: "#0a1730", borderWidth: 2, hoverOffset: 10 }] },
+    options: { cutout: "62%", plugins: { legend: { position: "right" }, tooltip: { callbacks: { label: ctx => `${ctx.label}: ${(100 * ctx.raw / total).toFixed(1)}%` } } } } });
+  chart("c-month2", { type: "bar", data: { labels: P.cause_month.map(r => r.year_month), datasets: stack(P.cause_month) }, options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: v => (v / 1e6) + "M" } } } } });
+  chart("c-carrier2", { type: "bar", data: { labels: P.cause_carrier.map(r => r.code), datasets: stack(P.cause_carrier) },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openCarrier(P.cause_carrier[els[0].index].code); }, scales: { x: { stacked: true, ticks: { callback: v => (v / 1e6) + "M" } }, y: { stacked: true } } } });
+  chart("c-airport2", { type: "bar", data: { labels: P.cause_airport.map(r => r.code), datasets: stack(P.cause_airport) },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openAirport(P.cause_airport[els[0].index].code); }, scales: { x: { stacked: true, ticks: { callback: v => (v / 1e6) + "M" } }, y: { stacked: true } } } });
+}
+
+/* ---------------- Routes and distance ---------------- */
+function renderRoutes(main) {
+  const R = DATA.pages.routes, G = DATA.pages.distance_groups;
+  const worst = [...R].sort((a, b) => b.delay_pct - a.delay_pct).slice(0, 20), best = [...R].sort((a, b) => a.delay_pct - b.delay_pct)[0], busiest = [...R].sort((a, b) => b.flights - a.flights)[0];
+  const origins = [...new Set([...R].sort((a, b) => b.flights - a.flights).map(r => r.origin))].slice(0, 40).sort();
+  if (!state.org || !origins.includes(state.org)) state.org = origins.includes("ATL") ? "ATL" : origins[0];
+  main.innerHTML = pageHead("Routes and distance", "Routes with at least 100 completed flights. Click a route or an airport for details.") + `
+  <div class="grid kpis">${kpi("Routes analyzed", count(R.length), "100+ completed flights each", "p-scatter")}
+    ${kpi("Busiest route", `${esc(busiest.origin)}&rarr;${esc(busiest.dest)}`, `${fmt(busiest.flights)} flights`, "p-dest")}
+    ${kpi("Most delays", `${esc(worst[0].origin)}&rarr;${esc(worst[0].dest)}`, `${worst[0].delay_pct}% delayed`, "p-routes", C.bad)}
+    ${kpi("Fewest delays", `${esc(best.origin)}&rarr;${esc(best.dest)}`, `${best.delay_pct}% delayed`, "p-scatter", C.good)}</div>
+  <div class="grid cols-2">${panel("p-routes", "20 worst routes by delay %", "Click a route to open its departure airport.", canvas("c-routes", 1))}
+    ${panel("p-dist", "Delay % by distance", "Does distance matter? Click a bar.", canvas("c-dist", 1) + '<p class="note" id="dist-note" style="margin-top:8px"></p>')}</div>
+  <div class="grid cols-2">${panel("p-scatter", "Distance vs delay % per route", "Each dot is a route. Click a dot.", canvas("c-scatter", 1))}
+    ${panel("p-dest", "Destinations from one airport", "The 15 busiest routes from the chosen airport, colored by delay %.",
+      `<label class="chip" for="org-pick" style="padding:2px 4px 2px 12px;margin-bottom:10px">From <select id="org-pick">${origins.map(o => `<option ${o === state.org ? "selected" : ""}>${o}</option>`).join("")}</select></label>` + canvas("c-dest"))}</div>`;
+  wireFocus(main);
+  document.getElementById("org-pick").onchange = e => { state.org = e.target.value; render("routes", false); };
+  chart("c-routes", { type: "bar", data: { labels: worst.map(r => `${r.origin}\u2192${r.dest}`), datasets: [{ data: worst.map(r => r.delay_pct), backgroundColor: worst.map(r => delayColor(r.delay_pct)) }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openAirport(worst[els[0].index].origin); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw}% delayed, ${fmt(worst[ctx.dataIndex].completed)} completed flights, ${fmt(worst[ctx.dataIndex].miles)} miles` } } }, scales: { x: { ticks: { callback: v => v + "%" } } } } });
+  const note = document.getElementById("dist-note");
+  const sayG = n => { const g = G[n]; note.textContent = `${g.grp} miles: ${fmt(g.flights)} flights, ${g.delay_pct}% delayed, ${g.cancel_pct}% cancelled.`; };
+  sayG(0);
+  chart("c-dist", { type: "bar", data: { labels: G.map(g => g.grp), datasets: [{ data: G.map(g => g.delay_pct), backgroundColor: C.accent }] },
+    options: { onClick: (e, els) => { if (els.length) sayG(els[0].index); }, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  chart("c-scatter", { type: "scatter", data: { datasets: [{ data: R.map(r => ({ x: r.miles, y: r.delay_pct, r })), backgroundColor: R.map(r => delayColor(r.delay_pct) + "88"), pointRadius: 2, pointHoverRadius: 6 }] },
+    options: { onClick: (e, els) => { if (els.length) openAirport(R[els[0].index].origin); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => { const r = ctx.raw.r; return `${r.origin}\u2192${r.dest}: ${fmt(r.miles)} miles, ${r.delay_pct}% delayed`; } } } },
+      scales: { x: { title: { display: true, text: "Miles" } }, y: { title: { display: true, text: "Delay %" } } } } });
+  const dest = R.filter(r => r.origin === state.org).sort((a, b) => b.flights - a.flights).slice(0, 15);
+  chart("c-dest", { type: "bar", data: { labels: dest.map(r => r.dest), datasets: [{ data: dest.map(r => r.delay_pct), backgroundColor: dest.map(r => delayColor(r.delay_pct)) }] },
+    options: { onClick: (e, els) => { if (els.length) openAirport(dest[els[0].index].dest); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw}% delayed, ${fmt(dest[ctx.dataIndex].flights)} flights` } } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+}
+
+/* ---------------- Time patterns ---------------- */
+function renderTime(main) {
+  const P = DATA.pages, W = P.weekday, H = DATA.hourly, heat = P.heat;
+  const worstH = [...H].filter(h => h.flights > 20000).sort((a, b) => b.delay_pct - a.delay_pct)[0], bestH = [...H].filter(h => h.flights > 20000).sort((a, b) => a.delay_pct - b.delay_pct)[0];
+  const worstD = [...W].sort((a, b) => b.delay_pct - a.delay_pct)[0];
+  const worstM = [...DATA.monthly].sort((a, b) => b.delay_pct - a.delay_pct)[0];
+  const vals = heat.map(h => h.delay_pct).filter(v => v != null), lo = Math.min(...vals), hi = Math.max(...vals);
+  const cellColor = v => { if (v == null) return "transparent"; const t = (v - lo) / (hi - lo); return `rgba(${Math.round(150 - t * 120)},${Math.round(205 - t * 85)},${Math.round(240 - t * 50)},${.35 + t * .65})`; };
+  main.innerHTML = pageHead("Time patterns", "When delays happen: by month, weekday and hour.") + `
+  <div class="grid kpis">${kpi("Worst month", esc(worstM.year_month), `${worstM.delay_pct}% delayed`, "p-mon", C.bad)}
+    ${kpi("Worst weekday", esc(W.find(x => x.dow === worstD.dow).day), `${worstD.delay_pct}% delayed`, "p-wd", C.warn)}
+    ${kpi("Worst hour", hh(worstH.hour), `${worstH.delay_pct}% delayed`, "p-hr", C.bad)}
+    ${kpi("Best hour", hh(bestH.hour), `${bestH.delay_pct}% delayed`, "p-hr", C.good)}</div>
+  <div class="grid cols-3">${panel("p-mon", "Delay % by month", "Click a month.", canvas("c-mon"))}
+    ${panel("p-wd", "Delay % by weekday", "Monday to Sunday.", canvas("c-wd"))}
+    ${panel("p-hr", "Delay % by departure hour", "Delays build up during the day.", canvas("c-hr"))}</div>
+  ${panel("p-heat", "Delay % by departure hour and weekday", "Darker red means more delays. Click a cell.",
+    `<div class="table-wrap"><div class="heat" id="heat"><div></div>${Array.from({ length: 24 }, (_, h) => `<div class="hlab">${h}</div>`).join("")}
+      ${W.map(d => `<div class="lab">${d.day.slice(0, 3)}</div>` + Array.from({ length: 24 }, (_, h) => { const c = heat.find(x => x.dow === d.dow && x.hour === h); return `<div class="cell" tabindex="0" data-d="${d.dow}" data-h="${h}" style="background:${cellColor(c && c.delay_pct)}" title="${d.day} ${hh(h)}: ${c ? c.delay_pct + "% delayed" : "no flights"}"></div>`; }).join("")).join("")}</div></div>
+    <p class="note" id="heat-note" style="margin-top:10px">Pick a cell to see its numbers.</p>`)}`;
+  wireFocus(main);
+  main.querySelectorAll(".heat .cell").forEach(cell => {
+    const pick = () => { main.querySelectorAll(".heat .cell").forEach(x => x.classList.toggle("sel", x === cell)); const d = +cell.dataset.d, h = +cell.dataset.h, c = heat.find(x => x.dow === d && x.hour === h);
+      document.getElementById("heat-note").textContent = c ? `${W.find(x => x.dow === d).day} at ${hh(h)}: ${fmt(c.flights)} flights, ${c.delay_pct}% delayed.` : "No flights in this hour."; };
+    cell.onclick = pick; cell.onkeydown = e => { if (e.key === "Enter") pick(); };
+  });
+  chart("c-mon", { type: "bar", data: { labels: DATA.monthly.map(m => m.year_month.slice(5)), datasets: [{ data: DATA.monthly.map(m => m.delay_pct), backgroundColor: DATA.monthly.map(m => delayColor(m.delay_pct)) }] },
+    options: { onClick: (e, els) => { if (els.length) openMonth(DATA.monthly[els[0].index].year_month); }, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  chart("c-wd", { type: "bar", data: { labels: W.map(d => d.day.slice(0, 3)), datasets: [{ data: W.map(d => d.delay_pct), backgroundColor: W.map(d => delayColor(d.delay_pct)) }] },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw}% delayed, ${fmt(W[ctx.dataIndex].flights)} flights` } } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  chart("c-hr", { type: "line", data: { labels: H.map(h => String(h.hour)), datasets: [{ data: H.map(h => h.delay_pct), borderColor: C.accent, backgroundColor: "rgba(56,189,255,.15)", fill: true, tension: .35, pointRadius: 0, pointHoverRadius: 5 }] },
+    options: { interaction: { mode: "index", intersect: false }, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } }, x: { ticks: { maxTicksLimit: 8 } } } } });
+}
+
+/* ---------------- Weather ---------------- */
+function renderWeatherPage(main) {
+  const P = DATA.pages, K = P.weather_kpi, Wt = DATA.weather, snow = Wt.find(w => w.category === "Snow");
+  main.innerHTML = pageHead("Weather", "Weather at the departure airport in the hour of the scheduled departure (Open-Meteo). Bad weather = snow, rain or wind gusts of 50 km/h or more.") + `
+  <div class="grid kpis">${kpi("Flights in bad weather", count(K.bad_flights), `${(100 * K.bad_flights / DATA.kpi.flights).toFixed(1)}% of all flights`, "p-wair")}
+    ${kpi("Delay % in dry weather", count(K.dry_delay_pct, 1, "%"), "completed flights", "p-wmon", C.good)}
+    ${kpi("Delay % in bad weather", count(K.bad_delay_pct, 1, "%"), "completed flights", "p-wmon", C.warn)}
+    ${kpi("Cancellation % in snow", count(snow.cancel_pct, 1, "%"), "of flights leaving in snow", "p-wcx", C.bad)}</div>
+  <div class="grid cols-2">${panel("p-wdel", "Delay % by weather at departure", "Click a bar.", canvas("c-wdel", 1))}
+    ${panel("p-wcx", "Cancellation % by weather at departure", "Click a bar.", canvas("c-wcx", 1))}</div>
+  <div class="grid cols-2">${panel("p-wair", "10 airports with the most departures in bad weather", "Click an airport.", canvas("c-wair", 1))}
+    ${panel("p-wmon", "Delay % by month, dry vs bad weather", "The gap is the extra delay bad weather brings.", canvas("c-wmon", 1))}</div>`;
+  wireFocus(main);
+  chart("c-wdel", { type: "bar", data: { labels: Wt.map(w => w.category), datasets: [{ data: Wt.map(w => w.delay_pct), backgroundColor: Wt.map(w => delayColor(w.delay_pct)) }] },
+    options: { onClick: (e, els) => { if (els.length) openWeather(Wt[els[0].index].category); }, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  chart("c-wcx", { type: "bar", data: { labels: Wt.map(w => w.category), datasets: [{ data: Wt.map(w => w.cancel_pct), backgroundColor: Wt.map(w => w.cancel_pct >= 4 ? C.bad : w.cancel_pct >= 2 ? C.warn : C.good) }] },
+    options: { onClick: (e, els) => { if (els.length) openWeather(Wt[els[0].index].category); }, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v + "%" } } } } });
+  const wa = P.weather_airports;
+  chart("c-wair", { type: "bar", data: { labels: wa.map(a => a.code), datasets: [{ data: wa.map(a => a.bad), backgroundColor: C.violet }] },
+    options: { indexAxis: "y", onClick: (e, els) => { if (els.length) openAirport(wa[els[0].index].code); },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${fmt(ctx.raw)} of ${fmt(wa[ctx.dataIndex].flights)} departures in bad weather` } } } } });
+  const wm = P.weather_month;
+  chart("c-wmon", { type: "bar", data: { labels: wm.map(m => m.year_month), datasets: [
+    { label: "Dry", data: wm.map(m => m.dry_delay_pct), backgroundColor: C.good }, { label: "Bad weather", data: wm.map(m => m.bad_delay_pct), backgroundColor: C.warn }] },
+    options: { scales: { y: { ticks: { callback: v => v + "%" } } } } });
+}
+
+/* ---------------- Data health ---------------- */
+function renderHealth(main) {
+  const Hh = DATA.pages.health, months = [...new Set(Hh.map(h => h.load_month))];
+  if (!state.hm || !months.includes(state.hm)) state.hm = "all";
+  const val = (m, name) => (Hh.find(h => h.load_month === m && h.check_name === name) || {}).check_value || 0;
+  const loaded = months.reduce((s, m) => s + val(m, "rows_in_gold"), 0), quar = months.reduce((s, m) => s + val(m, "rows_quarantined"), 0);
+  const failed = Hh.filter(h => !h.passed).length, last = Hh.map(h => h.checked_at).sort().pop();
+  const shown = state.hm === "all" ? Hh : Hh.filter(h => h.load_month === state.hm);
+  main.innerHTML = pageHead("Data health", "Checks run on every monthly load of the Gold layer. If a check fails, the numbers should not be used until the load is fixed.",
+    `<label class="chip" for="hm" style="padding:2px 4px 2px 12px">Load month <select id="hm"><option value="all">All months</option>${months.map(m => `<option ${m === state.hm ? "selected" : ""}>${m}</option>`).join("")}</select></label>`) + `
+  <div class="grid kpis">${kpi("Last load", esc(last.slice(0, 16)), "UTC", "p-checks")}
+    ${kpi("Rows loaded", count(loaded), "flights in Gold", "p-rows")}
+    ${kpi("Checks failed", count(failed), `of ${Hh.length} checks`, "p-checks", failed ? C.bad : C.good)}
+    ${kpi("Rows quarantined", count(quar), "held back by quality rules", "p-quar", C.warn)}</div>
+  <div class="grid cols-2">${panel("p-rows", "Rows in files vs rows loaded per month", "The small gap is the quarantined rows.", canvas("c-rows", 1))}
+    ${panel("p-checks", "Quality-check results", "Each check, its value, the value expected and the result.",
+      `<div class="table-wrap"><table><thead><tr><th>Month</th><th>Check</th><th>Value</th><th>Expected</th><th>Result</th></tr></thead><tbody>
+      ${shown.map(h => `<tr><td>${esc(h.load_month)}</td><td>${esc(h.check_name.replace(/_/g, " "))}</td><td class="num">${fmt(h.check_value)}</td><td class="num">${h.expected_value == null ? "\u2013" : fmt(h.expected_value)}</td>
+        <td>${h.passed ? '<span class="pill ok">Pass</span>' : '<span class="pill late">Fail</span>'}</td></tr>`).join("")}</tbody></table></div>`)}</div>
+  <div class="grid cols-2">${panel("p-quar", "Quarantined rows per month", "Rows that broke a data-quality rule.", canvas("c-quar"))}
+    ${panel("p-pass", "Checks passed vs failed", "All checks should pass.", canvas("c-pass"))}</div>`;
+  wireFocus(main);
+  document.getElementById("hm").onchange = e => { state.hm = e.target.value; render("health", false); };
+  chart("c-rows", { type: "bar", data: { labels: months, datasets: [
+    { label: "Rows in file", data: months.map(m => val(m, "rows_in_file")), backgroundColor: "rgba(56,189,255,.45)" },
+    { label: "Rows loaded", data: months.map(m => val(m, "rows_in_gold")), backgroundColor: C.good }] },
+    options: { onClick: (e, els) => { if (els.length) { state.hm = months[els[0].index]; render("health", false); } }, scales: { y: { ticks: { callback: v => (v / 1000) + "k" } } } } });
+  chart("c-quar", { type: "bar", data: { labels: months, datasets: [{ data: months.map(m => val(m, "rows_quarantined")), backgroundColor: C.warn }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { precision: 0 } } } } });
+  chart("c-pass", { type: "doughnut", data: { labels: ["Passed", "Failed"], datasets: [{ data: [Hh.length - failed, failed], backgroundColor: [C.good, C.bad], borderColor: "#0a1730", borderWidth: 2 }] },
+    options: { cutout: "65%", plugins: { legend: { position: "right" } } } });
+}
+
+
+/* ================= v2: boot screen, ticker, split-flap board, live map replay ================= */
+function bootSequence(done) {
+  const box = document.getElementById("bootscr"), log = document.getElementById("bootlog");
+  if (REDUCED || !box) { done(); return; }
+  const k = DATA.kpi, m = DATA.model;
+  const lines = [
+    ['<span class="go">FLIGHTLENS OPS CENTER</span>  <span class="dim">v2.0 · DEPI Round 5 · Group 3</span>', 380],
+    ['<span class="dim">&gt;</span> Linking PostgreSQL gold views ............ <span class="ok">OK</span>', 260],
+    [`<span class="dim">&gt;</span> Loading ${fmt(k.flights)} flights, Jul–Dec 2025 .. <span class="ok">OK</span>`, 260],
+    ['<span class="dim">&gt;</span> Hourly weather, 351 airports ............. <span class="ok">OK</span>', 260],
+    [`<span class="dim">&gt;</span> Delay model LightGBM · ROC-AUC ${m.roc_auc.toFixed(3)} ...... <span class="ok">OK</span>`, 260],
+    ['<span class="dim">&gt;</span> Data-quality checks: 0 failed ............ <span class="ok">OK</span>', 300],
+    ['', 120], ['<span class="go">ALL SYSTEMS GO</span>', 650]
+  ];
+  box.hidden = false; box.classList.remove("fade"); log.innerHTML = "";
+  let i = 0;
+  const next = () => {
+    if (i >= lines.length) { box.classList.add("fade"); setTimeout(() => { box.hidden = true; box.classList.remove("fade"); }, 600); done(); return; }
+    log.innerHTML = lines.slice(0, i + 1).map(l => l[0]).join("\n") + ' <span class="cur"></span>';
+    setTimeout(next, lines[i][1]); i++;
+  };
+  next();
+}
+
+function setTicker(items) {
+  const tr = document.getElementById("tk-track"); if (!tr) return;
+  const html = items.map(t => `<span>${t}</span>`).join("");
+  if (tr.dataset.html === html) return;
+  tr.dataset.html = html; tr.innerHTML = html;
+  tr.style.setProperty("--tk-dur", Math.max(30, items.length * 9) + "s");
+}
+function defaultTicker() {
+  const k = DATA.kpi, m = DATA.model, snow = DATA.weather.find(x => x.category === "Snow");
+  const ap = [...DATA.airports].filter(x => x.flights >= 3000).sort((a, b) => b.delay_pct - a.delay_pct)[0];
+  const best = [...DATA.carriers].sort((a, b) => b.on_time_pct - a.on_time_pct)[0];
+  return [
+    `<b class="grn">NETWORK</b> ${fmt(k.flights)} flights · ${k.on_time_pct}% on time · ${k.delay_pct}% delayed · ${k.cancel_pct}% cancelled`,
+    `<b>WEATHER</b> Snow at departure: ${snow.delay_pct}% delayed, ${snow.cancel_pct}% cancelled`,
+    `<b class="red">AIRPORT</b> ${ap.code} ${esc(ap.city)}: highest delay rate, ${ap.delay_pct}% of departures late`,
+    `<b class="grn">AIRLINE</b> ${esc(best.name)} leads on-time performance at ${best.on_time_pct}%`,
+    `<b class="grn">MODEL</b> LightGBM · ROC-AUC ${m.roc_auc.toFixed(3)} · catches ${(m.recall * 100).toFixed(1)}% of late flights 2 hours before departure`,
+    `<b>DATA</b> 0 failed checks · 6 rows quarantined · 129 automated tests`
+  ];
+}
+
+/* split-flap: one tile per character, a tile flips only when its character changes */
+function flapSet(el, text, color) {
+  if (!el) return;
+  if (color) el.style.setProperty("--fc", color);
+  const chars = [...String(text)];
+  let tiles = [...el.children];
+  if (tiles.length !== chars.length) { el.innerHTML = chars.map(() => '<span class="ch"></span>').join(""); tiles = [...el.children]; }
+  chars.forEach((c, i) => {
+    const t = tiles[i];
+    t.classList.toggle("sp", c === " ");
+    if (t.textContent !== c) {
+      if (!REDUCED && t.textContent !== "") { t.classList.remove("flip"); void t.offsetWidth; t.classList.add("flip"); setTimeout(() => { t.textContent = c; }, 150); }
+      else t.textContent = c;
+    }
+  });
+}
+
+/* ---------- map geometry (US states from us-atlas, Albers projection) ---------- */
+let MAPGEO = null;
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function loadMap() {
+  if (MAPGEO) return MAPGEO;
+  try {
+    if (!(window.d3 && d3.geoPath)) {
+      await loadScript("https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js");
+      await loadScript("https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js");
+    }
+    if (!window.topojson) await loadScript("https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js");
+    const us = await fetch("https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-albers-10m.json").then(r => r.json());
+    const path = d3.geoPath();
+    const proj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
+    MAPGEO = {
+      states: topojson.feature(us, us.objects.states).features.map(f => path(f)),
+      borders: path(topojson.mesh(us, us.objects.states, (a, b) => a !== b)),
+      nation: path(topojson.feature(us, us.objects.nation)),
+      proj: (lon, lat) => proj([lon, lat])
+    };
+  } catch (e) {
+    // no internet: place airports by longitude and latitude, without state shapes
+    MAPGEO = { states: [], borders: "", nation: "", proj: (lon, lat) => (lon > -125 && lon < -66 && lat > 24 && lat < 50) ? [20 + (lon + 125) / 59 * 935, 25 + (50 - lat) / 26 * 560] : null };
+  }
+  MAPGEO.xy = DATA.airports.map(a => a.lat == null ? null : MAPGEO.proj(a.lon, a.lat));
+  return MAPGEO;
+}
+
+/* ---------- replay engine ---------- */
+const DECK = { day: 0, t: 5, playing: true, speed: 1, raf: 0, last: 0, planes: null, forDay: -1, shown: "" };
+const SEC_PER_HOUR = 3.5;
+function stopDeck() { if (DECK.raf) cancelAnimationFrame(DECK.raf); DECK.raf = 0; }
+
+function buildPlanes(dayIdx) {
+  const rows = DATA.replay[dayIdx].rows, xy = MAPGEO.xy, P = [];
+  for (const r of rows) {
+    const [h, o, d, n, late, cxl, , el] = r, a = xy[o], b = xy[d];
+    if (!a || !b) continue;
+    for (let k = 0; k < n; k++) {
+      const minute = ((o * 37 + d * 17 + h * 11 + k * 23) % 60) / 60;
+      const dep = h + minute, dur = Math.max(0.5, (el || 120) / 60);
+      const status = k < cxl ? 2 : k < cxl + late ? 1 : 0;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], bend = .18;
+      P.push({ dep, arr: dep + dur, status, o, d, ax: a[0], ay: a[1], bx: b[0], by: b[1], cx: mx - dy * bend, cy: my + dx * bend });
+    }
+  }
+  P.sort((p, q) => p.dep - q.dep);
+  DECK.planes = P; DECK.forDay = dayIdx;
+}
+
+function deckStats(t) {
+  const P = DECK.planes;
+  let n = 0, late = 0, cxl = 0, air = 0;
+  const ap = new Map(), hour = Math.floor(t), thisHour = new Map();
+  for (const p of P) {
+    if (p.dep > t) break;
+    n++;
+    if (p.status === 1) late++; else if (p.status === 2) cxl++;
+    if (p.status !== 2 && p.arr > t) air++;
+    let s = ap.get(p.o); if (!s) { s = { n: 0, late: 0, cxl: 0 }; ap.set(p.o, s); }
+    s.n++; if (p.status === 1) s.late++; else if (p.status === 2) s.cxl++;
+  }
+  // every flight scheduled in this hour, not only those that already left
+  for (const p of P) {
+    if (p.dep >= hour + 1) break;
+    if (p.dep < hour) continue;
+    let u = thisHour.get(p.o); if (!u) { u = { n: 0, late: 0, cxl: 0 }; thisHour.set(p.o, u); }
+    u.n++; if (p.status === 1) u.late++; else if (p.status === 2) u.cxl++;
+  }
+  return { n, late, cxl, air, ap, thisHour, hour };
+}
+
+function renderDeck(main) {
+  const R = DATA.replay;
+  if (!R || !R.length) { main.innerHTML = '<div class="loading">No replay data.</div>'; return; }
+  const day = R[DECK.day];
+  main.innerHTML = `
+  <div class="head"><div><h1>Flight deck</h1><p>Replay a day of US flights, hour by hour. Every line is a real flight leaving at its scheduled time: <span style="color:var(--good)">blue on time</span>, <span style="color:var(--warn)">amber 15+ minutes late</span>, <span style="color:var(--bad)">red cancelled</span>. Point at an airport for details, click it to open it.</p></div>
+    <div class="seg" id="dk-days">${R.map((r, i) => `<button aria-pressed="${i === DECK.day}" data-d="${i}">${dayLabel(r.date)} · ${esc(r.label)}</button>`).join("")}</div></div>
+  <div class="flaps">
+    <div class="flap"><div class="lab">Local time</div><div class="chars" id="fl-clock"></div></div>
+    <div class="flap"><div class="lab">Departed</div><div class="chars" id="fl-n"></div></div>
+    <div class="flap"><div class="lab">On time</div><div class="chars" id="fl-ok"></div></div>
+    <div class="flap"><div class="lab">Delayed 15+</div><div class="chars" id="fl-late"></div></div>
+    <div class="flap"><div class="lab">Cancelled</div><div class="chars" id="fl-cxl"></div></div>
+    <div class="flap"><div class="lab">In the air</div><div class="chars" id="fl-air"></div></div>
+  </div>
+  <div class="deck">
+    <div class="panel"><div class="mapbox" id="mapbox"><svg id="usmap" viewBox="0 0 975 610" aria-hidden="true"></svg><div class="grid-ov"></div>
+        <canvas id="deckcv" aria-label="Animated map of flights across the United States"></canvas><div class="maptip" id="maptip" hidden></div></div>
+      <div class="deck-ctl">
+        <button class="iconbtn" id="dk-play" aria-label="Play or pause"></button>
+        <button class="iconbtn" id="dk-restart" aria-label="Start the day again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 1 0 3-6.3"/><path d="M4 4v5h5"/></svg></button>
+        <input type="range" id="dk-t" min="0" max="24" step="0.05" aria-label="Time of day">
+        <span class="seg" id="dk-speed">${[1, 2, 4].map(s => `<button aria-pressed="${s === DECK.speed}" data-s="${s}">${s}x</button>`).join("")}</span>
+      </div>
+      <div class="legend"><span><i class="ln" style="background:${C.good}"></i>On time</span><span><i class="ln" style="background:${C.warn}"></i>Delayed 15+ min</span><span><i style="background:${C.bad}"></i>Cancelled</span><span><i style="background:transparent;border:1px solid ${C.muted}"></i>Airport: size = departures so far, color = share late</span></div>
+    </div>
+    <div class="panel side">
+      <h2 id="dk-hourtitle">This hour</h2><p class="hint">Busiest departure airports in this hour. Click one.</p><div id="dk-hour"></div>
+      <h2 style="margin-top:16px">Weather now</h2><p class="hint">Airports departing in snow, heavy rain or strong wind.</p><div id="dk-wx"></div>
+      <p class="note" style="margin-top:12px">${dayLabel(day.date)}: ${fmt(day.flights)} scheduled flights, ${day.delay_pct}% of completed flights arrived 15+ minutes late. Hours are each airport's local time.</p>
+    </div>
+  </div>`;
+  main.querySelectorAll("#dk-days [data-d]").forEach(b => b.onclick = () => { DECK.day = +b.dataset.d; DECK.t = 5; DECK.playing = true; render("deck", false); });
+  main.querySelectorAll("#dk-speed [data-s]").forEach(b => b.onclick = () => { DECK.speed = +b.dataset.s; main.querySelectorAll("#dk-speed [data-s]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  const playBtn = document.getElementById("dk-play"), slider = document.getElementById("dk-t");
+  const paintPlay = () => { playBtn.innerHTML = DECK.playing ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>'; };
+  paintPlay();
+  playBtn.onclick = () => { if (DECK.t >= 24) DECK.t = 0; DECK.playing = !DECK.playing; paintPlay(); };
+  document.getElementById("dk-restart").onclick = () => { DECK.t = 0; DECK.playing = true; paintPlay(); };
+  slider.oninput = () => { DECK.t = +slider.value; };
+  DECK.shown = "";
+  loadMap().then(geo => {
+    if (current !== "deck") return;
+    const svg = document.getElementById("usmap"); if (!svg) return;
+    svg.innerHTML = geo.states.map(d => `<path class="st" d="${d}"/>`).join("") + (geo.borders ? `<path class="bd" d="${geo.borders}"/>` : "") + (geo.nation ? `<path class="nt" d="${geo.nation}"/>` : "");
+    if (DECK.forDay !== DECK.day || !DECK.planes) buildPlanes(DECK.day);
+    startDeckLoop(paintPlay);
+  });
+}
+
+function startDeckLoop(paintPlay) {
+  stopDeck();
+  const cv = document.getElementById("deckcv"), box = document.getElementById("mapbox"), tip = document.getElementById("maptip"), slider = document.getElementById("dk-t");
+  const ctx = cv.getContext("2d"), xy = MAPGEO.xy, A = DATA.airports;
+  let W = 0, H = 0, S = 1, stats = null, statKey = -1, hover = -1;
+  const fit = () => { const r = box.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); S = W / 975; ctx.setTransform(dpr * S, 0, 0, dpr * S, 0, 0); };
+  fit();
+  const ro = new ResizeObserver(fit); ro.observe(box);
+  const col = s => s === 1 ? C.warn : s === 2 ? C.bad : C.good;
+  const apColor = s => { const done = s.n - s.cxl, sh = done ? s.late / done : 0; return sh >= .35 ? C.bad : sh >= .2 ? C.warn : C.good; };
+
+  const pick = (mx, my) => { let best = -1, bd = 12 / S; if (!stats) return -1;
+    stats.ap.forEach((s, i) => { const p = xy[i]; if (!p) return; const d = Math.hypot(p[0] - mx, p[1] - my); if (d < bd) { bd = d; best = i; } }); return best; };
+  cv.onmousemove = e => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / S, my = (e.clientY - r.top) / S; hover = pick(mx, my);
+    if (hover < 0) { tip.hidden = true; return; }
+    const a = A[hover], s = stats.ap.get(hover), done = s.n - s.cxl;
+    tip.innerHTML = `<b>${esc(a.code)}</b> ${esc(a.city)}<br>${fmt(s.n)} departures so far · ${done ? Math.round(100 * s.late / done) : 0}% late · ${s.cxl} cancelled`;
+    tip.hidden = false; tip.style.left = Math.min(W - 230, e.clientX - r.left + 12) + "px"; tip.style.top = (e.clientY - r.top + 12) + "px"; };
+  cv.onmouseleave = () => { hover = -1; tip.hidden = true; };
+  cv.onclick = () => { if (hover >= 0) openAirport(A[hover].code); };
+
+  const updatePanels = () => {
+    const h = stats.hour, done = stats.n - stats.cxl;
+    const hhmm = DECK.t >= 24 ? "24:00" : String(Math.floor(DECK.t)).padStart(2, "0") + ":" + String(Math.floor((DECK.t % 1) * 60 / 15) * 15).padStart(2, "0");
+    flapSet(document.getElementById("fl-clock"), hhmm, C.fg);
+    flapSet(document.getElementById("fl-n"), fmt(stats.n).padStart(6, " "), C.fg);
+    flapSet(document.getElementById("fl-ok"), (done ? (100 * (done - stats.late) / done).toFixed(1) : "0.0").padStart(5, " ") + "%", C.good);
+    flapSet(document.getElementById("fl-late"), (done ? (100 * stats.late / done).toFixed(1) : "0.0").padStart(5, " ") + "%", C.warn);
+    flapSet(document.getElementById("fl-cxl"), fmt(stats.cxl).padStart(4, " "), C.bad);
+    flapSet(document.getElementById("fl-air"), fmt(stats.air).padStart(5, " "), C.fg);
+    const hk = `${DECK.day}-${h}`;
+    if (DECK.shown === hk) return;
+    DECK.shown = hk;
+    document.getElementById("dk-hourtitle").textContent = `This hour · ${hh(Math.min(h, 23))}`;
+    const top = [...stats.thisHour.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 7);
+    document.getElementById("dk-hour").innerHTML = top.length ? top.map(([i, s]) => { const d = s.n - s.cxl, sh = d ? Math.round(100 * s.late / d) : 0;
+      return `<div class="hourrow" data-ap="${esc(A[i].code)}"><span><b>${esc(A[i].code)}</b> ${esc(A[i].city)}</span><span class="num">${s.n} dep · <span style="color:${sh >= 35 ? C.bad : sh >= 20 ? C.warn : C.good}">${sh}% late</span></span></div>`; }).join("") : '<div class="dk-empty">No departures yet.</div>';
+    document.querySelectorAll("#dk-hour [data-ap]").forEach(r => r.onclick = () => openAirport(r.dataset.ap));
+    const wx = DATA.replay[DECK.day].wx.filter(w => w[0] === Math.min(h, 23)).sort((a, b) => b[3] - a[3]).slice(0, 6);
+    document.getElementById("dk-wx").innerHTML = wx.length ? wx.map(w => `<div class="wxrow ${w[2] === "Snow" ? "snow" : ""}"><span><b>${esc(A[w[1]].code)}</b> ${esc(A[w[1]].city)}</span><span>${esc(w[2])} · ${w[3]} dep</span></div>`).join("") : '<div class="dk-empty">Clear skies at the busy airports this hour.</div>';
+    // ticker: what happened up to now
+    const ev = [];
+    DATA.replay[DECK.day].wx.filter(w => w[0] <= h).sort((a, b) => b[0] - a[0] || b[3] - a[3]).slice(0, 6)
+      .forEach(w => ev.push(`<b>${hh(w[0])} ${w[2].toUpperCase()}</b> ${esc(A[w[1]].code)} ${esc(A[w[1]].city)} · ${w[3]} departures in ${w[2].toLowerCase()}`));
+    [...stats.thisHour.entries()].filter(([, s]) => s.n >= 8 && (s.n - s.cxl) && s.late / (s.n - s.cxl) >= .4).slice(0, 4)
+      .forEach(([i, s]) => ev.push(`<b class="red">${hh(Math.min(h, 23))} DELAYS</b> ${esc(A[i].code)}: ${Math.round(100 * s.late / (s.n - s.cxl))}% of ${s.n} departures late`));
+    ev.push(`<b class="grn">${dayLabel(DATA.replay[DECK.day].date).toUpperCase()}</b> ${fmt(stats.n)} flights departed · ${done ? (100 * stats.late / done).toFixed(1) : 0}% late · ${stats.cxl} cancelled`);
+    setTicker(ev);
+  };
+
+  const frame = now => {
+    if (!document.getElementById("deckcv")) { ro.disconnect(); return; }
+    const dt = DECK.last ? Math.min(.1, (now - DECK.last) / 1000) : 0; DECK.last = now;
+    if (DECK.playing) { DECK.t += dt * DECK.speed / SEC_PER_HOUR; if (DECK.t >= 24) { DECK.t = 24; DECK.playing = false; paintPlay(); } }
+    if (document.activeElement !== slider) slider.value = DECK.t;
+    const t = DECK.t, key = Math.floor(t * (DECK.speed >= 4 ? 2 : 4));
+    if (key !== statKey || !stats) { stats = deckStats(t); statKey = key; updatePanels(); }
+
+    ctx.clearRect(0, 0, 975, 610);
+    // flights in the air: a faint arc and a bright head
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of DECK.planes) {
+      if (p.dep > t) break;
+      if (p.status === 2) {
+        const age = t - p.dep; if (age > 1) continue;
+        ctx.globalAlpha = .9 * (1 - age); ctx.strokeStyle = C.bad; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(p.ax - 2.5, p.ay - 2.5); ctx.lineTo(p.ax + 2.5, p.ay + 2.5); ctx.moveTo(p.ax + 2.5, p.ay - 2.5); ctx.lineTo(p.ax - 2.5, p.ay + 2.5); ctx.stroke();
+        continue;
+      }
+      if (p.arr <= t) continue;
+      const k = (t - p.dep) / (p.arr - p.dep), u = 1 - k;
+      const x = u * u * p.ax + 2 * u * k * p.cx + k * k * p.bx, y = u * u * p.ay + 2 * u * k * p.cy + k * k * p.by;
+      const c = col(p.status);
+      ctx.globalAlpha = p.status === 1 ? .3 : .14; ctx.strokeStyle = c; ctx.lineWidth = .7;
+      ctx.beginPath(); ctx.moveTo(p.ax, p.ay); ctx.quadraticCurveTo(p.cx, p.cy, p.bx, p.by); ctx.stroke();
+      ctx.fillStyle = c;
+      ctx.globalAlpha = .22; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, p.status === 1 ? 1.7 : 1.35, 0, 6.283); ctx.fill();
+    }
+    // airports: size by departures so far, color by share late
+    ctx.globalCompositeOperation = "source-over";
+    stats.ap.forEach((s, i) => { const p = xy[i]; if (!p) return;
+      const r = Math.min(9, 1.2 + Math.sqrt(s.n) * .32);
+      ctx.fillStyle = apColor(s);
+      ctx.globalAlpha = .18; ctx.beginPath(); ctx.arc(p[0], p[1], r * 2.1, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = i === hover ? 1 : .75; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.283); ctx.fill();
+      if (i === hover) { ctx.globalAlpha = 1; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2; ctx.stroke(); } });
+    ctx.globalAlpha = 1;
+    DECK.raf = requestAnimationFrame(frame);
+  };
+  DECK.last = 0;
+  DECK.raf = requestAnimationFrame(frame);
+}
+
+/* ================= chat: flights go to /predict, December days are answered from the scores, the rest goes to /ask ================= */
+const API = "http://127.0.0.1:8000";
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const CHAT_EXAMPLES = [
+  "WN from ATL to MCO on Dec 20 at 19",
+  "WN from ATL to MCO on Dec 20",
+  "ORD on Dec 7",
+  "Delta on Dec 14",
+  "What does Dec 14 look like?",
+  "Compare Dec 7 and Dec 16",
+  "Worst day of December",
+  "Which airline had the most delays in December 2025?",
+  "How does snow change the delay percentage compared to dry weather?",
+  "Top 5 routes with the most delays"
+];
+let chatBusy = false;
+
+function parseDate(text) {
+  let m = text.match(/\b(2025)-(\d{1,2})-(\d{1,2})\b/);
+  if (m) return { iso: `2025-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`, raw: m[0] };
+  m = text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s*2025)?/i);
+  if (m) return { iso: `2025-${String(MONTHS[m[1].toLowerCase()]).padStart(2, "0")}-${m[2].padStart(2, "0")}`, raw: m[0] };
+  m = text.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b(?:,?\s*2025)?/i);
+  if (m) return { iso: `2025-${String(MONTHS[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`, raw: m[0] };
+  m = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/2025)?\b/);
+  if (m) return { iso: `2025-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`, raw: m[0] };
+  return null;
+}
+function parseDates(text) {
+  // every date in the text, in order (for "compare Dec 7 and Dec 16")
+  const found = [];
+  let rest = text;
+  for (let i = 0; i < 4; i++) { const d = parseDate(rest); if (!d) break; found.push(d.iso); rest = rest.replace(d.raw, " "); }
+  return found;
+}
+function parseHour(text) {
+  let m = text.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if (m) { let h = +m[1] % 12; if (m[3].toLowerCase() === "pm") h += 12; return h; }
+  m = text.match(/\b(\d{1,2}):\d{2}\b/);
+  if (m) return +m[1];
+  m = text.match(/\bat\s+(\d{1,2})\b/i);
+  if (m) return +m[1];
+  return null;
+}
+function parseFlight(text) {
+  const date = parseDate(text);
+  const rest = date ? text.replace(date.raw, " ") : text;
+  const hour = parseHour(rest);
+  const codes = new Set(DATA.airports.map(a => a.code)), carriers = DATA.carriers;
+  const airports = [];
+  const fromTo = rest.match(/\bfrom\s+([a-z]{3})\s+to\s+([a-z]{3})\b/i);
+  if (fromTo && codes.has(fromTo[1].toUpperCase()) && codes.has(fromTo[2].toUpperCase())) airports.push(fromTo[1].toUpperCase(), fromTo[2].toUpperCase());
+  else (rest.match(/\b[A-Z]{3}\b/g) || []).forEach(w => { if (codes.has(w) && airports.length < 2) airports.push(w); });
+  let carrier = null;
+  for (const w of (rest.match(/\b[A-Z0-9]{2}\b/g) || [])) if (carriers.some(c => c.code === w)) { carrier = w; break; }
+  if (!carrier) { const low = rest.toLowerCase(); const c = carriers.find(c => low.includes(c.name.toLowerCase().split(" ")[0])); if (c) carrier = c.code; }
+  return { date: date && date.iso, hour, airports, carrier };
+}
+
+function chatAdd(cls, html) {
+  const log = document.getElementById("chat-log");
+  const div = document.createElement("div");
+  div.className = "msg " + cls; div.innerHTML = html;
+  log.appendChild(div); log.scrollTop = log.scrollHeight;
+  return div;
+}
+async function apiHealth() {
+  const st = document.getElementById("chat-st");
+  try {
+    const r = await fetch(API + "/health", { cache: "no-store" });
+    const ok = r.ok; st.className = "st " + (ok ? "on" : "off"); st.lastChild.textContent = ok ? " API online" : " API error"; return ok;
+  } catch (e) { st.className = "st off"; st.lastChild.textContent = " API offline"; return false; }
+}
+const OFFLINE = `The assistant API is not running. Start it from the repo folder:<br><code style="font-family:var(--mono)">.venv\\Scripts\\python -m uvicorn assistant.api:app</code>`;
+
+function answerDay(iso) {
+  const d = DATA.days.find(x => x.date === iso);
+  if (!d) {
+    const m = +iso.slice(5, 7);
+    if (m >= 7 && m <= 11) return chatAdd("bot", `The model scores December only: July to November were used to train it, so its scores there would not be a fair test. For a flight on ${esc(iso)}, give me the airline, both airports and the hour.`);
+    return chatAdd("bot", `The data covers July to December 2025, so there is nothing for ${esc(iso)}.`);
+  }
+  const aps = DATA.airport_day.filter(a => a.date === iso).sort((a, b) => b.risk - a.risk).slice(0, 3);
+  const top = DATA.top_flights.filter(f => f.date === iso).slice(0, 3);
+  const msg = chatAdd("bot", `<b>${dayLabel(iso)}</b>: ${fmt(d.flights)} flights scheduled.<br>
+    Average predicted delay risk <b style="color:${riskColor(d.avg_risk)}">${pct(d.avg_risk, 0)}</b>; ${fmt(d.high_risk)} flights (${pct(d.high_risk / d.flights, 0)}) flagged as likely late.<br>
+    What really happened: <b>${pct(d.actual_delay_pct, 1)}</b> of completed flights were late, ${fmt(d.cancelled)} cancelled.<br>
+    Riskiest airports: ${aps.map(a => `<b>${esc(a.airport)}</b> ${pct(a.risk, 0)}`).join(", ")}.<br>
+    Riskiest flights: ${top.map(f => `${esc(f.carrier)} ${esc(f.origin)}→${esc(f.dest)} ${hh(f.dep_hour)} (${pct(Math.min(f.p, .99), 0)})`).join("; ")}.
+    <div class="acts"><button data-act="pred">Open this day in Predictions</button>${DATA.replay.some(r => r.date === iso) ? '<button data-act="replay">Replay it on the map</button>' : ""}</div>`);
+  msg.querySelector('[data-act="pred"]').onclick = () => { state.day = iso; state.flight = null; closeChat(); go("predictions"); };
+  const rb = msg.querySelector('[data-act="replay"]'); if (rb) rb.onclick = () => { DECK.day = DATA.replay.findIndex(r => r.date === iso); DECK.t = 5; DECK.playing = true; closeChat(); go("deck"); };
+}
+
+async function answerFlight(f) {
+  const wait = chatAdd("bot typing", "Asking the model<span>...</span>");
+  try {
+    const r = await fetch(API + "/predict", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ carrier_code: f.carrier, origin_code: f.airports[0], dest_code: f.airports[1], date: f.date, dep_hour: f.hour }) });
+    const b = await r.json(); wait.remove();
+    if (!r.ok) return chatAdd("bot", r.status === 404 ? `No ${esc(f.carrier)} flight from ${esc(f.airports[0])} to ${esc(f.airports[1])} on ${esc(f.date)} at ${hh(f.hour)} in the data. Try another hour, or ask about the whole day.` : `The API said: ${esc(typeof b.detail === "string" ? b.detail : JSON.stringify(b.detail))}`);
+    b.flights.forEach(x => {
+      const late = x.prediction === "delayed";
+      chatAdd("bot", `<b>${esc(b.carrier_code)} ${esc(b.origin_code)} → ${esc(b.dest_code)}</b>, ${dayLabel(b.date)} at ${hh(b.dep_hour)}<br>
+        <span class="big" style="color:${riskColor(x.delay_probability)}">${pct(x.delay_probability, 1)}</span> chance of arriving 15+ minutes late<br>
+        Prediction: <b style="color:${late ? C.warn : C.good}">${late ? "likely delayed" : "likely on time"}</b> (flagged at ${pct(b.threshold, 1)} or more)<br>
+        What really happened: ${outcome(x.actual === "delayed" ? "Delayed" : x.actual === "on time" ? "On time" : x.actual)}`);
+    });
+  } catch (e) { wait.remove(); chatAdd("bot", OFFLINE); apiHealth(); }
+}
+
+async function answerAsk(q) {
+  const wait = chatAdd("bot typing", "Writing a SQL query on the Gold views<span>...</span>");
+  try {
+    let r, b;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      r = await fetch(API + "/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }) });
+      b = await r.json();
+      const err = (b.detail && b.detail.error) || "";
+      // a query that failed in PostgreSQL (not a refused one) is worth one more try: the model may write it differently
+      const failed = r.status === 400 && err && !/only SELECT|refused/i.test(err);
+      if (!failed && r.status !== 504) break;
+    }
+    wait.remove();
+    if (!r.ok) {
+      const det = b.detail || {};
+      if (r.status === 400 && det.sql && /only SELECT|refused/i.test(det.error || "")) return chatAdd("bot", `Refused: only one read-only SELECT is allowed, so nothing was changed.<details><summary>Query the model wrote</summary><code>${esc(det.sql)}</code></details>`);
+      if (r.status === 400 && det.sql) return chatAdd("bot", `The query did not run, so I have no answer. Try asking it another way.<details><summary>Query and error</summary><code>${esc(det.sql)}\n\n${esc(det.error || "")}</code></details>`);
+      if (r.status === 504) return chatAdd("bot", "The language model took too long to answer. Send the question again.");
+      if (r.status === 503) return chatAdd("bot", `The question service is not ready: ${esc(typeof det === "string" ? det : det.error || "")}`);
+      return chatAdd("bot", `Could not answer that one (${r.status}). Try asking it another way.`);
+    }
+    const rows = b.rows || [], cols = b.columns || [];
+    let body;
+    if (!rows.length) body = "No rows matched.";
+    else if (rows.length === 1 && cols.length <= 6) body = cols.map(c => `${esc(c.replace(/_/g, " "))}: <b>${esc(typeof rows[0][c] === "number" ? fmt(rows[0][c]) : rows[0][c])}</b>`).join("<br>");
+    else body = `<div class="table-wrap"><table><thead><tr>${cols.map(c => `<th>${esc(c.replace(/_/g, " "))}</th>`).join("")}</tr></thead><tbody>
+      ${rows.slice(0, 10).map(row => `<tr>${cols.map(c => `<td class="${typeof row[c] === "number" ? "num" : ""}">${esc(typeof row[c] === "number" ? fmt(row[c]) : row[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${rows.length > 10 ? `<div class="note">${rows.length} rows, first 10 shown.</div>` : ""}`;
+    chatAdd("bot", body + `<details><summary>SQL it ran (read-only)</summary><code>${esc(b.sql)}</code></details>`);
+  } catch (e) { wait.remove(); chatAdd("bot", OFFLINE); apiHealth(); }
+}
+
+/* ---------- more kinds of questions ---------- */
+const notDecember = iso => {
+  const m = +iso.slice(5, 7);
+  if (m >= 7 && m <= 11) return `The model scores December only: July to November were used to train it, so its scores there would not be a fair test. Ask me about a flight on ${esc(iso)} with its hour, or about the data that day.`;
+  return `The data covers July to December 2025, so there is nothing for ${esc(iso)}.`;
+};
+
+// one route on one day: ask the model for every hour and list the flights it finds
+async function answerRoute(f) {
+  const wait = chatAdd("bot typing", `Checking every ${esc(f.carrier)} flight from ${esc(f.airports[0])} to ${esc(f.airports[1])} that day<span>...</span>`);
+  try {
+    // one hour at a time: 24 requests at once use too much memory on an 8 GB laptop
+    const found = [];
+    for (let h = 0; h < 24; h++) {
+      const r = await fetch(API + "/predict", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ carrier_code: f.carrier, origin_code: f.airports[0], dest_code: f.airports[1], date: f.date, dep_hour: h }) });
+      if (r.ok) found.push(await r.json());
+    }
+    wait.remove();
+    if (!found.length) return chatAdd("bot", `No ${esc(f.carrier)} flight from ${esc(f.airports[0])} to ${esc(f.airports[1])} on ${esc(f.date)} in the data. Check the airline code, or try another day.`);
+    const rows = [];
+    found.forEach(b => b.flights.forEach(x => rows.push({ h: b.dep_hour, p: x.delay_probability, pred: x.prediction, act: x.actual })));
+    const best = [...rows].sort((a, b) => a.p - b.p)[0];
+    chatAdd("bot", `<b>${esc(f.carrier)} ${esc(f.airports[0])} → ${esc(f.airports[1])}</b>, ${dayLabel(f.date)}: ${rows.length} flight${rows.length > 1 ? "s" : ""}.
+      <div class="table-wrap"><table><thead><tr><th>Departs</th><th>Risk</th><th>Prediction</th><th>Really</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td class="num">${hh(r.h)}</td><td class="num" style="color:${riskColor(r.p)}">${pct(r.p, 0)}</td><td>${r.pred === "delayed" ? "likely late" : "likely on time"}</td><td>${outcome(r.act === "delayed" ? "Delayed" : r.act === "on time" ? "On time" : r.act)}</td></tr>`).join("")}
+      </tbody></table></div>${rows.length > 1 ? `Lowest risk: the ${hh(best.h)} flight (${pct(best.p, 0)}).` : ""}`);
+  } catch (e) { wait.remove(); chatAdd("bot", OFFLINE); apiHealth(); }
+}
+
+// one airport on one December day, from the scores in the app
+function answerAirportDay(code, iso) {
+  if (!DATA.days.some(x => x.date === iso)) return chatAdd("bot", notDecember(iso));
+  const a = DATA.airports.find(x => x.code === code) || { city: "" };
+  const all = DATA.airport_day.filter(x => x.date === iso).sort((p, q) => q.risk - p.risk);
+  const me = all.find(x => x.airport === code), rank = all.findIndex(x => x.airport === code) + 1;
+  const top = DATA.top_flights.filter(x => x.date === iso && x.origin === code).slice(0, 4);
+  const msg = chatAdd("bot", `<b>${esc(code)} ${esc(a.city)}</b>, ${dayLabel(iso)}:<br>` +
+    (me ? `${fmt(me.flights)} departures, average predicted delay risk <b style="color:${riskColor(me.risk)}">${pct(me.risk, 0)}</b>, number ${rank} of ${all.length} airports that day.` : "Fewer than 20 departures that day, so it is not ranked.") +
+    (top.length ? `<br>Among the day's riskiest flights: ${top.map(x => `${esc(x.carrier)} →${esc(x.dest)} ${hh(x.dep_hour)} (${pct(Math.min(x.p, .99), 0)}, ${esc(x.actual)})`).join("; ")}.` : "") +
+    `<div class="acts"><button data-act="ap">Open ${esc(code)}</button></div>`);
+  msg.querySelector('[data-act="ap"]').onclick = () => { closeChat(); openAirport(code); };
+}
+
+// one airline on one December day
+function answerCarrierDay(code, iso) {
+  if (!DATA.days.some(x => x.date === iso)) return chatAdd("bot", notDecember(iso));
+  const c = DATA.carriers.find(x => x.code === code) || { name: code };
+  const all = DATA.carrier_day.filter(x => x.date === iso).sort((p, q) => q.risk - p.risk);
+  const me = all.find(x => x.carrier === code), rank = all.findIndex(x => x.carrier === code) + 1;
+  if (!me) return chatAdd("bot", `${esc(c.name)} had no flights in the data on ${dayLabel(iso)}.`);
+  const top = DATA.top_flights.filter(x => x.date === iso && x.carrier === code).slice(0, 4);
+  const msg = chatAdd("bot", `<b>${esc(c.name)}</b>, ${dayLabel(iso)}: ${fmt(me.flights)} flights, average predicted delay risk <b style="color:${riskColor(me.risk)}">${pct(me.risk, 0)}</b>, number ${rank} of ${all.length} airlines that day (1 = riskiest).` +
+    (top.length ? `<br>Among the day's riskiest flights: ${top.map(x => `${esc(x.origin)}→${esc(x.dest)} ${hh(x.dep_hour)} (${pct(Math.min(x.p, .99), 0)}, ${esc(x.actual)})`).join("; ")}.` : "") +
+    `<div class="acts"><button data-act="cr">Open ${esc(code)}</button></div>`);
+  msg.querySelector('[data-act="cr"]').onclick = () => { closeChat(); openCarrier(code); };
+}
+
+// two or more December days side by side
+function answerCompare(dates) {
+  const ds = dates.map(iso => DATA.days.find(x => x.date === iso));
+  if (ds.some(d => !d)) return chatAdd("bot", "I can compare December days only (the month the model was tested on).");
+  chatAdd("bot", `<div class="table-wrap"><table><thead><tr><th></th>${ds.map(d => `<th>${dayLabel(d.date)}</th>`).join("")}</tr></thead><tbody>
+    <tr><td>Flights</td>${ds.map(d => `<td class="num">${fmt(d.flights)}</td>`).join("")}</tr>
+    <tr><td>Average risk</td>${ds.map(d => `<td class="num" style="color:${riskColor(d.avg_risk)}">${pct(d.avg_risk, 0)}</td>`).join("")}</tr>
+    <tr><td>Flagged as likely late</td>${ds.map(d => `<td class="num">${pct(d.high_risk / d.flights, 0)}</td>`).join("")}</tr>
+    <tr><td>Really late</td>${ds.map(d => `<td class="num">${pct(d.actual_delay_pct, 1)}</td>`).join("")}</tr>
+    <tr><td>Cancelled</td>${ds.map(d => `<td class="num">${fmt(d.cancelled)}</td>`).join("")}</tr>
+    </tbody></table></div>The model ranks the days in the same order as what really happened when the "Average risk" and "Really late" rows move together.`);
+}
+
+// best or worst December day
+function answerExtremeDay(text) {
+  const worst = /\b(worst|riskiest|busiest delays|most delays?|most late)\b/i.test(text);
+  const byReal = [...DATA.days].sort((a, b) => worst ? b.actual_delay_pct - a.actual_delay_pct : a.actual_delay_pct - b.actual_delay_pct);
+  const byRisk = [...DATA.days].sort((a, b) => worst ? b.avg_risk - a.avg_risk : a.avg_risk - b.avg_risk);
+  const d = byReal[0], r = byRisk[0];
+  const msg = chatAdd("bot", `${worst ? "Worst" : "Best"} day of December: <b>${dayLabel(d.date)}</b>, ${pct(d.actual_delay_pct, 1)} of completed flights arrived late (${fmt(d.cancelled)} cancelled).<br>
+    The model's ${worst ? "riskiest" : "calmest"} day was <b>${dayLabel(r.date)}</b> (average risk ${pct(r.avg_risk, 0)}, really late ${pct(r.actual_delay_pct, 1)}).
+    <div class="acts"><button data-act="d">Describe ${dayLabel(d.date)}</button></div>`);
+  msg.querySelector('[data-act="d"]').onclick = () => chatSend(`What does ${dayLabel(d.date).split(", ")[1]} look like?`);
+}
+
+async function chatSend(text) {
+  text = text.trim(); if (!text || chatBusy) return;
+  chatBusy = true;
+  chatAdd("me", esc(text));
+  try {
+    if (/^(help|\?|examples?|what can you do\??)$/i.test(text)) {
+      chatAdd("bot", `I understand these kinds of questions:<br>
+        • <b>One flight</b>: airline, two airports, date and hour, e.g. <i>WN from ATL to MCO on Dec 20 at 19</i><br>
+        • <b>A route on a day</b>: the same without the hour, I check every flight that day<br>
+        • <b>An airport or an airline on a December day</b>: <i>ORD on Dec 7</i>, <i>Delta on Dec 14</i><br>
+        • <b>A December day</b>: <i>What does Dec 14 look like?</i><br>
+        • <b>Compare days</b>: <i>Compare Dec 7 and Dec 16</i>; <b>best or worst day</b><br>
+        • <b>Anything else about the data</b>: I write a read-only SQL query on the Gold views, e.g. <i>Top 5 routes with the most delays</i>`);
+      return;
+    }
+    const otherYear = text.match(/\b(20(?:1\d|2[0-46-9]))\b/);
+    if (otherYear) { chatAdd("bot", `The data covers July to December 2025, so I have nothing for ${esc(otherYear[1])}. Predicting future flights would need live flight and weather data, which is the next step of the project.`); return; }
+    const dates = parseDates(text);
+    if (dates.length >= 2) { answerCompare(dates); return; }
+    if (!dates.length && /\b(worst|best|riskiest|calmest|safest)\s+day\b/i.test(text)) { answerExtremeDay(text); return; }
+    const f = parseFlight(text);
+    if (f.date && f.airports.length === 2 && f.carrier && f.hour != null) { await answerFlight(f); return; }
+    if (f.date && f.airports.length === 2 && f.carrier) { await answerRoute(f); return; }
+    if (f.date && f.airports.length === 2) { chatAdd("bot", `Which airline? Add its code, for example <i>WN</i> (Southwest) or <i>DL</i> (Delta).`); return; }
+    const dataWords = /\b(how many|average|total|cause|weather|snow|rain|wind|cancel(l)?ation reasons?|percent|share)\b/i.test(text);
+    if (f.date && f.airports.length === 1 && !dataWords) { answerAirportDay(f.airports[0], f.date); return; }
+    if (f.date && f.carrier && !f.airports.length && !dataWords) { answerCarrierDay(f.carrier, f.date); return; }
+    if (f.date && !f.airports.length && !dataWords) { if (DATA.days.some(x => x.date === f.date)) answerDay(f.date); else chatAdd("bot", notDecember(f.date)); return; }
+    await answerAsk(text);
+  } finally { chatBusy = false; }
+}
+
+function openChat() {
+  document.getElementById("chat").hidden = false; document.getElementById("chat-fab").hidden = true;
+  const log = document.getElementById("chat-log");
+  if (!log.children.length) chatAdd("bot", "Hi! I can predict a flight, describe a December day, or answer a question about the data. Pick an example below or type your own.");
+  apiHealth();
+  document.getElementById("chat-in").focus();
+}
+function closeChat() { document.getElementById("chat").hidden = true; document.getElementById("chat-fab").hidden = false; }
+function wireChat() {
+  document.getElementById("chat-fab").onclick = openChat;
+  document.getElementById("chat-close").onclick = closeChat;
+  document.getElementById("chat-sugg").innerHTML = CHAT_EXAMPLES.map(e => `<button>${esc(e)}</button>`).join("");
+  document.querySelectorAll("#chat-sugg button").forEach(b => b.onclick = () => chatSend(b.textContent));
+  document.getElementById("chat-form").onsubmit = e => { e.preventDefault(); const i = document.getElementById("chat-in"); const v = i.value; i.value = ""; chatSend(v); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.getElementById("chat").hidden) closeChat(); });
+}
+
+/* ---------------- start ---------------- */
+(window.FLIGHTLENS_DATA ? Promise.resolve(window.FLIGHTLENS_DATA) : fetch("data.json").then(r => r.json())).then(d => {
+  DATA = d;
+  setTicker(defaultTicker());
+  wireChat();
+  document.getElementById("badge").textContent = alerts().length;
+  document.getElementById("sky-caption").innerHTML =
+    `<div><b class="num">${fmt(d.kpi.flights)}</b>flights</div><div><b class="num">${d.kpi.on_time_pct}%</b>on time</div><div><b class="num">${d.model.roc_auc.toFixed(3)}</b>model ROC-AUC</div>`;
+  const h = (location.hash || "").slice(1);
+  if (VIEWS.includes(h)) { show("console"); openView(h, true); current = h; }
+  else if (h === "exit") { show("exit"); current = "exit"; }
+  else { show("launcher"); current = "start"; }
+}).catch(() => { document.getElementById("view").innerHTML = '<div class="loading">The flight data could not be loaded. Reload the page to try again.</div>'; });
+</script>
+
+</body>
+</html>

@@ -1,10 +1,11 @@
 """Checks on the Gold tables and views loaded in PostgreSQL by notebook 03."""
 import csv
 
-import psycopg2
 import pytest
-
 from conftest import REPO_DIR, scalar
+
+# skip these tests (do not fail) when psycopg2 is not installed
+psycopg2 = pytest.importorskip("psycopg2")
 
 EXPECTED_PER_MONTH = {
     "2025-07": 631_428,
@@ -45,7 +46,8 @@ def test_quarantined_rows_recorded(db):
 
 def test_gold_equals_silver_minus_quarantine(db):
     rows_in_file = scalar(db, "select sum(check_value) from gold.load_audit where check_name = 'rows_in_file'")
-    assert rows_in_file - EXPECTED_QUARANTINED == EXPECTED_TOTAL
+    quarantined = scalar(db, "select sum(check_value) from gold.load_audit where check_name = 'rows_quarantined'")
+    assert scalar(db, "select count(*) from gold.fact_flights") == rows_in_file - quarantined
 
 
 def test_no_failed_data_health_checks(db):
@@ -173,5 +175,8 @@ def test_reader_can_read_views(reader_db, view):
 
 
 def test_reader_cannot_read_tables(reader_db):
-    with pytest.raises(psycopg2.errors.InsufficientPrivilege):
-        scalar(reader_db, "select count(*) from gold.fact_flights")
+    tables = ["fact_flights", "dim_date", "dim_time", "dim_carrier", "dim_airport", "dim_route",
+              "agg_daily_airport_kpis", "weather_hourly", "load_audit"]
+    for table in tables:
+        with pytest.raises(psycopg2.errors.InsufficientPrivilege):
+            scalar(reader_db, f"select count(*) from gold.{table}")
