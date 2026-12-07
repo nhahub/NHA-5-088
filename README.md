@@ -29,7 +29,7 @@ Capstone project for the **Digital Egypt Pioneers Initiative (DEPI), Round 5**, 
 | 4. System Analysis & Design | [System Analysis & Design](docs/04_analysis_design/FlightLens_System_Analysis_Design.pdf), [Data Flow Diagram](docs/04_analysis_design/FlightLens_DFD_Level1.svg), [Activity Diagram](docs/04_analysis_design/FlightLens_Activity_Diagram.svg) |
 | 5. Implementation | The source code in this repository (see [Repository Structure](#repository-structure)) |
 | 6. Testing | [Test Plan](docs/06_testing/FlightLens_Test_Plan.pdf) |
-| 7. Final Presentation | [Presentation](docs/07_final_presentation/FlightLens_Presentation.pdf), [Infographic](docs/07_final_presentation/FlightLens_Infographic.png) |
+| 7. Final Presentation | [Presentation](docs/07_final_presentation/FlightLens_Presentation.pdf), [Infographic](docs/07_final_presentation/FlightLens_Infographic.png), [Demo video](docs/07_final_presentation/FlightLens_Demo.mp4) |
 
 Technical documentation:
 
