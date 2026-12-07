@@ -15,7 +15,7 @@ dim_carrier ---- fact_flights ---- dim_airport (origin_airport_key, dest_airport
 - `fact_flights` holds one row per flight and the keys to the five dimensions (a star schema).
 - `agg_daily_airport_kpis` is a daily summary per airport, built from the fact.
 - `load_audit` holds the data-health checks of each month.
-- The six `vw_` views are what the dashboard reads. The `powerbi_reader` login can read the views only, not the tables.
+- The seven `vw_` views are the read-only layer. The dashboard reads `vw_flights`, `vw_airport_daily` and `vw_data_health`. The `powerbi_reader` login can read the views only, not the tables.
 - Rows that break a data-quality rule are kept out of Gold. They are written to `silver_quarantine` by `spark/02b_silver_quality.ipynb` (6 rows: 1 in September, 4 in November, 1 in December) and are not loaded into PostgreSQL.
 
 ## Shared rules
@@ -184,6 +184,8 @@ Rows: 61,766
 
 Table. One row per airport per hour, local time of the airport (the same clock as the flight times). Built by `02b_weather` from the hourly weather that ingestion downloads from Open-Meteo. A flight links to it by its departure airport, date and scheduled departure hour.
 
+Rows: 1,550,016
+
 | Column | Type | Meaning | Example |
 |---|---|---|---|
 | `airport_key` | integer | Airport key. Links to `dim_airport`. | 87 |
@@ -285,7 +287,7 @@ Rows: 3,554,937
 
 ### vw_weather_delay
 
-View. One row per month, departure airport and weather category. Only flights whose departure hour has weather. Used by the weather page of the dashboard.
+View. One row per month, departure airport and weather category. Only flights whose departure hour has weather. A ready summary for quick questions. The dashboard's weather page calculates the same from `vw_flights`.
 
 | Column | Type | Meaning | Example |
 |---|---|---|---|
@@ -433,7 +435,7 @@ Example row: Southwest (WN) from ATL to MCO, 2025-07-15, scheduled at 10:00 (a r
 | `full_date` | date | Flight date (local). | 2025-07-15 |
 | `year_month` | text | Month, yyyy-mm. Not a feature. | 2025-07 |
 | `day_name` | text | Weekday name. Not a feature. | Tuesday |
-| `day_of_week` | integer | 1 (Monday) to 7 (Sunday). | 3 |
+| `day_of_week` | integer | 1 = Sunday, 2 = Monday ... 7 = Saturday. | 3 |
 | `is_weekend` | true/false | Saturday or Sunday. | False |
 | `is_holiday` | true/false | US federal holiday. | False |
 | `carrier_code` | text | Airline code. | WN |

@@ -23,7 +23,7 @@
                     "value": "BTS records cause minutes only for flights that arrived 15 or more minutes late, so these charts explain why late flights were late.",
                     "textStyle": {
                       "fontSize": "10pt",
-                      "color": "#C9D6D0"
+                      "color": "#9DAEC4"
                     }
                   }
                 ]
